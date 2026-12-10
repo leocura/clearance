@@ -1,0 +1,13 @@
+[Unit]
+Description=Clearance vague-prompt ONNX inference daemon
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/leocura/Projects/clearance
+ExecStart=/home/leocura/Projects/clearance/.venv-runtime/bin/python /home/leocura/Projects/clearance/daemon/server.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,69 @@
+Split the work into two isolated pieces: an **offline training venv** you only run when updating the model, and a **minimal inference runtime** with zero `torch`, `transformers`, or `scikit-learn` imports so `agy` stays snappy.
+
+1. **Build the labeled seed dataset:** 40-80 prompts, ~15 min.
+Create `dataset.jsonl` with balanced binary labels (`1` = trigger `/grill-me`, `0` = clear/skip):
+
+```json
+{"text": "build a dashboard for our billing data", "label": 1}
+{"text": "add rate limiting middleware to src/api/auth.ts using token bucket", "label": 0}
+
+```
+
+* **Mine real history:** Pull past prompts from your `agy` transcripts so the phrasing matches how you actually write.
+* **Include hard negatives:** Short but unambiguous engineering prompts (e.g., `"add PKCE to the OAuth callback"`, `"switch the SQLite journal mode to WAL"`) keep the model from equating brevity with vagueness.
+* **Include hard positives:** Medium-length prompts that mention a domain without locking down stack, storage, or acceptance criteria.
+* **Hold out 10-15 tricky cases** in a separate `eval.jsonl` file so you can tune the decision threshold honestly.
+
+
+2. **Create an isolated training environment:** Offline only — never imported by the hook.
+Set up a dedicated virtual environment (for example `~/.local/share/agy-grill-trainer/.venv`) with `setfit`, `sentence-transformers`, `scikit-learn`, `onnxruntime`, and `optimum[onnxruntime]`.
+
+Pick one small encoder backbone:
+
+* **`BAAI/bge-small-en-v1.5`** (~33M params) if your prompts are English-only.
+* **`intfloat/multilingual-e5-small`** if you mix languages across prompts (note: E5 expects a `"query: "` prefix on every input during both training and inference).
+
+
+3. **Train SetFit and pick a precision-first threshold:** 1-3 min on CPU.
+Fine-tune the encoder contrastively (`num_iterations=20`, 1 epoch) and fit the default scikit-learn `LogisticRegression` head on top.
+
+Score `eval.jsonl` and choose a cutoff (typically `0.70` to `0.80`) that favors **precision over recall**: letting an occasional vague prompt slip through is harmless, whereas interrupting a concrete prompt ruins the workflow.
+
+
+4. **Export to INT8 ONNX and strip the linear head:**
+Convert the fine-tuned encoder into a portable artifact directory (`~/.local/share/agy-grill-model/`) containing only three files:
+
+1. **`model_quantized.onnx`** (~30-35 MB): The backbone exported via ONNX and dynamically quantized to INT8.
+2. **`tokenizer.json`**: Saved directly from the Hugging Face tokenizer so you only need the Rust-backed `tokenizers` package at runtime.
+3. **`head.json`** (~2 KB): Raw `coef`, `intercept`, `threshold`, and `prefix` extracted from the scikit-learn head.
+
+Run a parity check verifying that `onnxruntime` + mean pooling + `sigmoid(dot(w, emb) + b)` matches PyTorch SetFit probabilities within `1e-3` across `eval.jsonl`.
+
+
+5. **Choose the inference runner:** Unix socket keeps per-turn latency under 20 ms.
+Two ways to serve the exported artifacts:
+
+* **Warm local daemon (recommended):** A ~60-line Python server using `onnxruntime` + `tokenizers` listening on `$XDG_RUNTIME_DIR/agy-grill.sock`, started at login via a `systemd --user` service. The hook queries it with Python's stdlib `socket` module in ~5-15 ms with zero cold start.
+* **Direct invocation (simpler):** Call `onnxruntime` directly inside the hook script using a slim runtime venv (`onnxruntime`, `tokenizers`, `numpy`). Expect ~150-300 ms cold start per turn.
+
+
+6. **Wire the classifier into grill-me-guard.py as Stage 2:**
+Keep your existing regex heuristics as a fast **Stage 1 gate** to immediately bypass slash commands, explicit opt-outs (`"just build it"`), stack traces, code blocks, file paths, and 1-word replies.
+
+Pass only surviving borderline prompts to the SetFit scorer as **Stage 2**. Enforce a strict timeout (around `500 ms`) and **fail open**: if the daemon is down or times out, print `{}` so the hook never stalls `agy`.
+
+
+7. **Add a decision log for active learning:**
+Have the hook append one JSON line per scored prompt (`timestamp`, `prompt`, `probability`, `triggered`) to `~/.local/state/agy-grill/decisions.jsonl`.
+
+Whenever the hook misfires during real work, move that prompt into `dataset.jsonl` with the corrected label, re-run the train-and-export script, and restart the daemon. Two or three real-world correction passes usually dial the boundary tightly to your habits.
+
+
+### Separation of artifacts at the end
+
+| Layer | Location | Dependencies | When it runs |
+| --- | --- | --- | --- |
+| **Trainer** | `~/.local/share/agy-grill-trainer/` | `torch`, `setfit`, `scikit-learn`, `optimum` | Manually, only when retraining |
+| **Model bundle** | `~/.local/share/agy-grill-model/` | `model_quantized.onnx`, `tokenizer.json`, `head.json` | Loaded once by daemon |
+| **Daemon** | `systemd --user` (`agy-grill.sock`) | `onnxruntime`, `tokenizers`, `numpy` | Background at login |
+| **Hook script** | `~/.gemini/config/hooks/grill-me-guard.py` | Python stdlib only (`json`, `re`, `socket`) | Every `PreInvocation` (`invocationNum == 0`) |

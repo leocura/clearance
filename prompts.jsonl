@@ -1,0 +1,120 @@
+{"text": "add multi-tenant team permissions to the dashboard", "label": 1}
+{"text": "we need proper billing and plan upgrades for paying customers", "label": 1}
+{"text": "set up real-time notifications across the whole app", "label": 1}
+{"text": "build an admin panel so ops can manage accounts", "label": 1}
+{"text": "hook up enterprise sso and better onboarding so new signups stop dropping off halfway through setup", "label": 1}
+{"text": "revamp the global search experience so users can actually find records quickly across projects, comments, and uploaded files", "label": 1}
+{"text": "support custom white-label theming so agency clients can match the portal to their own brand without bugging engineering", "label": 1}
+{"text": "redesign the analytics workspace with customizable widgets and exportable reports that managers can share with stakeholders", "label": 1}
+{"text": "customers keep complaining our intake forms feel clunky on mobile and lose their progress when they switch tabs, so we need a smoother multi-step flow that handles complex conditional questions and saves drafts reliably", "label": 1}
+{"text": "enterprise prospects are blocking deals during security reviews because we lack proper audit trails, session controls, and granular workspace governance, so help me get the app ready for our first big compliance audit next quarter", "label": 1}
+{"text": "close the account dropdown when pressing escape or clicking outside", "label": 0}
+{"text": "add a copy-to-clipboard button next to each api key", "label": 0}
+{"text": "truncate long workspace names in the sidebar with an ellipsis", "label": 0}
+{"text": "persist the dark mode toggle selection in local storage", "label": 0}
+{"text": "show a password checklist under the signup password field verifying 8 chars minimum, one uppercase letter, one number, and one symbol", "label": 0}
+{"text": "debounce the header search input by 300ms and clear the query when clicking the x icon inside the field", "label": 0}
+{"text": "format every invoice amount in the billing history table with two decimal places and sort rows by date descending by default", "label": 0}
+{"text": "make the dashboard sidebar collapse to icon-only mode below 1024px with tooltips showing each nav item label on hover", "label": 0}
+{"text": "when a user clicks delete on a webhook endpoint, open a confirmation modal requiring them to type the endpoint name before enabling the delete button, then remove the row and show a success toast", "label": 0}
+{"text": "update the notifications popover so clicking mark all as read sends the bulk read request, zeroes the unread badge count optimistically, and rolls back with an error banner if the call fails", "label": 0}
+{"text": "Sync our customer data with the CRM.", "label": 1}
+{"text": "Add webhooks for order updates.", "label": 1}
+{"text": "Cache product listings better.", "label": 1}
+{"text": "Set up rate limiting for the API.", "label": 1}
+{"text": "We need background jobs to retry failed payment notifications without duplicating charges when the provider is flaky.", "label": 1}
+{"text": "Make the partner sync service handle conflicts and deletions properly so support stops fixing mismatched records by hand.", "label": 1}
+{"text": "Add permissions around report exports so managers only see their team's data and auditors get read-only access.", "label": 1}
+{"text": "Migrate our billing database to a new schema with zero downtime and make sure old clients keep working during rollout.", "label": 1}
+{"text": "Our support team keeps seeing duplicate customer records after the nightly sync, and finance says invoice totals drift when the third-party provider times out, so we need this integration made reliable without slowing down the admin dashboard.", "label": 1}
+{"text": "The marketplace webhook backlog has grown because retries and out-of-order events leave sellers with stale inventory, and we need a dependable processing approach that keeps permissions and audit trails intact as volume grows.", "label": 1}
+{"text": "Return 429 with Retry-After 60 when login rate limit trips.", "label": 0}
+{"text": "Switch SQLite connection to WAL mode.", "label": 0}
+{"text": "Reject webhook payloads missing the signature header with 401.", "label": 0}
+{"text": "Cache GET product responses for 30 seconds keyed by product id.", "label": 0}
+{"text": "Add a background job that deletes expired sessions every hour and logs the number removed.", "label": 0}
+{"text": "Make the CSV export endpoint stream rows and return a 400 when the date range is reversed.", "label": 0}
+{"text": "Create a migration that adds a nullable last_login_at timestamp and backfills it from created_at.", "label": 0}
+{"text": "Build a sync worker that processes Stripe events in order and acknowledges only after the local write commits.", "label": 0}
+{"text": "When the inventory webhook arrives, verify the HMAC signature, upsert the product by SKU, ignore events older than the stored updated_at, and return 204; on signature failure return 401.", "label": 0}
+{"text": "Implement a token bucket rate limiter for the public API with 100 requests per minute per API key, return 429 with Retry-After on excess, and expose a Prometheus counter for rejected requests.", "label": 0}
+{"text": "I need a script to pull data from a bunch of vendor portals and keep everything in one place.", "label": 1}
+{"text": "Can we automate collecting these monthly reports and combining them somehow?", "label": 1}
+{"text": "The PDF invoices are piling up, need something to extract the useful fields and organize them.", "label": 1}
+{"text": "Our team keeps manually checking several dashboards every morning. Can we automate that and send out a summary?", "label": 1}
+{"text": "Need a CSV cleanup utility for some exports from different systems, they never seem to agree on anything.", "label": 1}
+{"text": "I want to scrape product info from a few competitor sites and keep a local dataset updated.", "label": 1}
+{"text": "Could you put together a browser workflow that logs into our internal portal, downloads the latest documents, and sorts them for the team?", "label": 1}
+{"text": "We have spreadsheets arriving from different departments every week. I'd like a script that consolidates them, removes duplicates, and produces something useful for management.", "label": 1}
+{"text": "Every Friday I open several websites, export tables, compare them against last week's results, and manually prepare a report for the operations team. This takes hours and I'd love to automate the whole thing.", "label": 1}
+{"text": "Our finance team downloads dozens of PDF statements, checks account details, copies transaction information into spreadsheets, and flags anything unusual. Can we automate this tedious process without changing how the team reviews the results?", "label": 1}
+{"text": "Add a dry-run flag for planned file deletions.", "label": 0}
+{"text": "Strip UTF-8 BOMs before parsing CSV headers.", "label": 0}
+{"text": "Sort JSON records alphabetically by their email field.", "label": 0}
+{"text": "Print the current working directory when the CLI starts.", "label": 0}
+{"text": "Convert every XLSX worksheet into a separate UTF-8 CSV, preserving its worksheet name as the output identifier.", "label": 0}
+{"text": "Add pagination support to the scraper, following each next-page link until no further results are available.", "label": 0}
+{"text": "Retry failed HTTP GET requests three times with a two-second delay between attempts, then log the final URL and status code.", "label": 0}
+{"text": "Generate a daily HTML report showing the total number of processed records, rejected rows, and processing duration from each completed pipeline run.", "label": 0}
+{"text": "Update the browser automation to wait for the download event, save the downloaded PDF, and verify that the resulting document is non-empty before continuing.", "label": 0}
+{"text": "Add a CSV validation mode that rejects rows with missing values in the required email column and prints their original row numbers.", "label": 0}
+{"text": "I want a little emulator for old handheld games", "label": 1}
+{"text": "Need a local daemon that syncs my clipboard between machines", "label": 1}
+{"text": "Make a tool that lets me scrub through video frame by frame", "label": 1}
+{"text": "Write a local server that streams my phone's accelerometer to my desktop", "label": 1}
+{"text": "I need some kind of overlay that shows my keystrokes on screen while I'm recording tutorials, nothing fancy but it should feel snappy.", "label": 1}
+{"text": "Create a tiny 2D physics sandbox where you can drop shapes and watch them collide, preferably something I can extend later.", "label": 1}
+{"text": "Our team wants a bridge between the game engine and the external controller hardware so inputs get picked up reliably.", "label": 1}
+{"text": "Set up a desktop app that records my screen and microphone together and saves clips I can trim afterward.", "label": 1}
+{"text": "I want a music visualizer with that old Winamp Milkdrop feel, smooth morphing patterns that kick on bass hits and drift on quiet parts, something I can leave running in the background all day.", "label": 1}
+{"text": "Something like Factorio's satisfying belt-and-machine rhythm but way smaller, a prototype where tiny automated pieces move around and interact, and I can poke at it live while it runs.", "label": 1}
+{"text": "Log every received IPC message in the Rust daemon at debug level.", "label": 0}
+{"text": "Cap the SDL2 render loop at 60 FPS using vsync.", "label": 0}
+{"text": "Replace the busy-wait in the audio thread with a condition variable.", "label": 0}
+{"text": "Fix the off-by-one in the ring buffer's wraparound when it's full.", "label": 0}
+{"text": "Persist the Win32 tray app's last window position to a JSON config and restore it on startup, centering if off-screen.", "label": 0}
+{"text": "In the Python emulator, implement the 6502 ADC instruction with correct carry and overflow flags, including decimal mode behavior.", "label": 0}
+{"text": "Switch the OpenGL renderer from immediate mode to a single VBO with indexed draws for the terrain mesh, keeping the same camera uniforms.", "label": 0}
+{"text": "Add a Unix domain socket listener to the C++ daemon that accepts newline-delimited JSON commands and replies with an ok or error object.", "label": 0}
+{"text": "In the Qt desktop app, debounce the file watcher so rapid save events within 200 milliseconds trigger a single reload, and show a status bar message once the reload finishes successfully.", "label": 0}
+{"text": "Rewrite the Go audio mixer so each source gets its own goroutine feeding a lock-free ring buffer, with the mixer goroutine summing 48 kHz float samples in 256-frame blocks and soft-clipping the output to avoid overflow.", "label": 0}
+{"text": "scrape competitor pricing daily and alert me on changes", "label": 1}
+{"text": "write a script to clean up our messy customer spreadsheets", "label": 1}
+{"text": "automate downloading our monthly vendor invoices from their portals", "label": 1}
+{"text": "need a cli tool to sync postgres tables to google sheets", "label": 1}
+{"text": "build a batch extractor that pulls line items out of scanned shipping receipts and loads them into our warehouse", "label": 1}
+{"text": "set up a scheduled job to archive old s3 objects and generate a weekly storage savings report for ops", "label": 1}
+{"text": "can we automate filling out state compliance forms in headless chrome using data exported from our internal billing tool", "label": 1}
+{"text": "merge incoming partner csv drops from sftp and flag anything suspicious before finance imports them into accounting", "label": 1}
+{"text": "every monday I spend two hours opening dozens of broker pdf statements, copying fee breakdowns and trade dates into a master workbook, and hunting down duplicates across revised filings, so automate that whole pipeline for me", "label": 1}
+{"text": "our support leads manually click through three legacy crm dashboards nightly, export ticket escalations, reconcile mismatched agent names, and paste summaries into slack, so wire up an automated workflow to replace that grind", "label": 1}
+{"text": "strip trailing whitespace from every string cell before writing parquet output", "label": 0}
+{"text": "add a quiet flag that suppresses stdout progress bar output", "label": 0}
+{"text": "exit with code two when required environment variables are missing", "label": 0}
+{"text": "convert parsed unix millisecond timestamps to utc iso strings", "label": 0}
+{"text": "update the playwright crawler to block image, font, and stylesheet requests so page loads finish faster without changing extracted text", "label": 0}
+{"text": "change the excel exporter to append a new worksheet tab named with the current utc iso date instead of overwriting sheet one", "label": 0}
+{"text": "deduplicate incoming ndjson log lines by keeping the first record seen for each unique request id within the same batch", "label": 0}
+{"text": "configure the cron wrapper to acquire an exclusive flock lock and exit zero immediately if another instance is already running", "label": 0}
+{"text": "modify the pdf table parser to skip pages with appendix in the header case insensitively, coerce blank numeric cells to zero instead of null, and emit malformed rows to stderr as json lines", "label": 0}
+{"text": "make the github release fetcher paginate via link headers, cap concurrency at four workers, honor retry after delays on 429 responses, and print tag names to stdout sorted newest first", "label": 0}
+{"text": "Our deploys are flaky, can you make them more reliable?", "label": 1}
+{"text": "Clean up the architecture of this repo, it's a mess.", "label": 1}
+{"text": "Speed up the app, it feels slow.", "label": 1}
+{"text": "Harden security before we go live.", "label": 1}
+{"text": "We need to migrate our infrastructure to the cloud soon, so figure out the best approach and get it started.", "label": 1}
+{"text": "Can you improve our test coverage and make the test suite more trustworthy before the next release?", "label": 1}
+{"text": "Upgrade all our outdated dependencies and get everything onto current versions without breaking things too badly.", "label": 1}
+{"text": "Add proper logging and monitoring to the backend so we can see what's going on in production.", "label": 1}
+{"text": "Our CI pipeline takes forever and the builds are honestly painful, half the team just avoids pushing small changes now. Can you dig in and fix whatever is making it so slow and annoying?", "label": 1}
+{"text": "The codebase has turned into spaghetti over the last two years and every release feels like a gamble, with nobody wanting to touch the old modules. Please refactor it into something sane and maintainable.", "label": 1}
+{"text": "Put a 30-second timeout on every outgoing HTTP call.", "label": 0}
+{"text": "Enable gzip compression for JSON responses in the Express server.", "label": 0}
+{"text": "Turn on Dependabot weekly updates for the npm ecosystem.", "label": 0}
+{"text": "Expose a Prometheus counter for failed login attempts.", "label": 0}
+{"text": "Convert the Python service's Dockerfile to a multi-stage build so the final image contains only the runtime dependencies and the application code.", "label": 0}
+{"text": "Replace the N+1 query in the order listing endpoint with a single joined query and add a test asserting the query count.", "label": 0}
+{"text": "Rate limit the public login route to 100 requests per minute per IP, using the existing Redis instance.", "label": 0}
+{"text": "Extract the duplicated date-parsing logic from the three report generators into one shared utility and cover it with unit tests.", "label": 0}
+{"text": "Switch the Flask app's logging to JSON output including request ID, timestamp, and level fields, ensure passwords and auth tokens are redacted, and keep the existing log level environment variable working.", "label": 0}
+{"text": "Set up a GitHub Actions workflow that runs the unit tests on Node 18 and 20 for pull requests to main, fails if coverage drops below 80 percent, and uploads the coverage report as an artifact.", "label": 0}

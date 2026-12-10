@@ -1,0 +1,17 @@
+# Virtual environments
+.venv-train/
+.venv-runtime/
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Training/export build artifacts & temporary ONNX files
+trainer/.build/
+*.onnx
+*.data
+
+# Editor / OS
+.DS_Store
