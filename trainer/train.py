@@ -11,13 +11,14 @@ import numpy as np
 from datasets import Dataset
 from setfit import SetFitModel, Trainer, TrainingArguments
 from sklearn.metrics import f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
 
 def load_prompts(path: Path) -> tuple[list[str], list[int]]:
-    """Load and validate JSONL prompt records."""
+    """Load, validate, and deduplicate JSONL prompt records."""
     texts: list[str] = []
     labels: list[int] = []
+    seen: dict[str, int] = {}
     with path.open("r", encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             line = raw_line.strip()
@@ -28,8 +29,19 @@ def load_prompts(path: Path) -> tuple[list[str], list[int]]:
                 raise ValueError(f"Line {line_num}: expected JSON object")
             text = record.get("text")
             label = record.get("label")
-            if not isinstance(text, str) or label not in (0, 1):
-                raise ValueError(f"Line {line_num}: invalid schema {record!r}")
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError(f"Line {line_num}: 'text' must be a non-empty string")
+            if isinstance(label, bool) or label not in (0, 1):
+                raise ValueError(f"Line {line_num}: invalid label {label!r}")
+            norm = " ".join(text.strip().split())
+            if norm in seen:
+                if seen[norm] != int(label):
+                    raise ValueError(
+                        f"Line {line_num}: conflicting labels for prompt {norm!r} "
+                        f"({seen[norm]} vs {label})"
+                    )
+                continue
+            seen[norm] = int(label)
             texts.append(text)
             labels.append(int(label))
     if not texts:
@@ -77,19 +89,47 @@ def sweep_thresholds(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train SetFit vague-prompt detector.")
     parser.add_argument("--prompts", type=Path, default=Path("prompts.jsonl"))
+    parser.add_argument(
+        "--eval-prompts",
+        type=Path,
+        default=None,
+        help="Optional fixed holdout JSONL; if omitted, uses an 80/20 stratified split.",
+    )
+    parser.add_argument(
+        "--cv-folds",
+        type=int,
+        default=0,
+        help="Optional StratifiedKFold CV folds (>=2) for out-of-fold threshold calibration.",
+    )
+    parser.add_argument(
+        "--train-full",
+        action="store_true",
+        help="After threshold calibration, retrain final model on 100%% of training data.",
+    )
     parser.add_argument("--out-dir", type=Path, default=Path("trainer/.build"))
     parser.add_argument("--model-name", type=str, default="BAAI/bge-small-en-v1.5")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
     texts, labels = load_prompts(args.prompts)
-    train_texts, eval_texts, train_labels, eval_labels = train_test_split(
-        texts,
-        labels,
-        test_size=0.2,
-        stratify=labels,
-        random_state=args.seed,
-    )
+    if args.eval_prompts is not None:
+        eval_texts, eval_labels = load_prompts(args.eval_prompts)
+        eval_norms = {" ".join(t.strip().split()) for t in eval_texts}
+        filtered = [
+            (t, l)
+            for t, l in zip(texts, labels, strict=True)
+            if " ".join(t.strip().split()) not in eval_norms
+        ]
+        train_texts = [t for t, _ in filtered]
+        train_labels = [l for _, l in filtered]
+    else:
+        train_texts, eval_texts, train_labels, eval_labels = train_test_split(
+            texts,
+            labels,
+            test_size=0.2,
+            stratify=labels,
+            random_state=args.seed,
+        )
 
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -101,30 +141,49 @@ def main() -> None:
     )
     print(f"Saved eval split to {eval_path}")
 
-    train_ds = Dataset.from_dict({"text": train_texts, "label": train_labels})
-    eval_ds = Dataset.from_dict({"text": eval_texts, "label": eval_labels})
+    def _fit_model(t_texts: list[str], t_labels: list[int], e_texts: list[str], e_labels: list[int], tag: str) -> SetFitModel:
+        train_ds = Dataset.from_dict({"text": t_texts, "label": t_labels})
+        eval_ds = Dataset.from_dict({"text": e_texts, "label": e_labels})
+        m = SetFitModel.from_pretrained(args.model_name)
+        t_args = TrainingArguments(
+            output_dir=str(out_dir / f"checkpoints-{tag}"),
+            num_iterations=20,
+            num_epochs=1,
+            seed=args.seed,
+            report_to="none",
+        )
+        tr = Trainer(model=m, args=t_args, train_dataset=train_ds, eval_dataset=eval_ds)
+        tr.train()
+        return m
 
-    model = SetFitModel.from_pretrained(args.model_name)
-    training_args = TrainingArguments(
-        output_dir=str(out_dir / "checkpoints"),
-        num_iterations=20,
-        num_epochs=1,
-        seed=args.seed,
-        report_to="none",
-    )
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=train_ds,
-        eval_dataset=eval_ds,
-    )
-    trainer.train()
-
-    raw_probs = model.predict_proba(eval_texts)
-    probs = np.asarray(raw_probs, dtype=np.float64)[:, 1]
-    y_true = np.asarray(eval_labels, dtype=int)
-
-    sweep_rows, chosen_threshold = sweep_thresholds(y_true, probs)
+    if args.cv_folds >= 2:
+        skf = StratifiedKFold(n_splits=args.cv_folds, shuffle=True, random_state=args.seed)
+        oof_probs = np.zeros(len(texts), dtype=np.float64)
+        all_texts_arr = np.asarray(texts, dtype=object)
+        all_labels_arr = np.asarray(labels, dtype=int)
+        for fold_idx, (tr_idx, va_idx) in enumerate(skf.split(all_texts_arr, all_labels_arr)):
+            fold_model = _fit_model(
+                all_texts_arr[tr_idx].tolist(),
+                all_labels_arr[tr_idx].tolist(),
+                all_texts_arr[va_idx].tolist(),
+                all_labels_arr[va_idx].tolist(),
+                tag=f"cv{fold_idx}",
+            )
+            pos_idx = list(fold_model.model_head.classes_).index(1)
+            oof_probs[va_idx] = np.asarray(
+                fold_model.predict_proba(all_texts_arr[va_idx].tolist()), dtype=np.float64
+            )[:, pos_idx]
+        sweep_rows, chosen_threshold = sweep_thresholds(all_labels_arr, oof_probs)
+        model = _fit_model(texts, labels, eval_texts, eval_labels, tag="full")
+    else:
+        model = _fit_model(train_texts, train_labels, eval_texts, eval_labels, tag="split")
+        raw_probs = model.predict_proba(eval_texts)
+        pos_idx = list(model.model_head.classes_).index(1)
+        probs = np.asarray(raw_probs, dtype=np.float64)[:, pos_idx]
+        y_true = np.asarray(eval_labels, dtype=int)
+        sweep_rows, chosen_threshold = sweep_thresholds(y_true, probs)
+        if args.train_full:
+            model = _fit_model(texts, labels, eval_texts, eval_labels, tag="full")
     print("\nThreshold Sweep (held-out eval split):")
     print(f"{'Thresh':>6} | {'Prec':>6} | {'Rec':>6} | {'F1':>6} | {'Pred+':>5}")
     print("-" * 41)

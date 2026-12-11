@@ -118,3 +118,19 @@
 {"text": "Extract the duplicated date-parsing logic from the three report generators into one shared utility and cover it with unit tests.", "label": 0}
 {"text": "Switch the Flask app's logging to JSON output including request ID, timestamp, and level fields, ensure passwords and auth tokens are redacted, and keep the existing log level environment variable working.", "label": 0}
 {"text": "Set up a GitHub Actions workflow that runs the unit tests on Node 18 and 20 for pull requests to main, fails if coverage drops below 80 percent, and uploads the coverage report as an artifact.", "label": 0}
+{"text": "How does authentication work in this codebase?", "label": 0}
+{"text": "Why did this test fail?", "label": 0}
+{"text": "Explain how the ONNX export parity check works.", "label": 0}
+{"text": "Review the diff and check for edge cases.", "label": 0}
+{"text": "What does the daemon do when a client times out?", "label": 0}
+{"text": "Run the unit tests and show me any failures.", "label": 0}
+{"text": "Where is the decision threshold configured?", "label": 0}
+{"text": "Summarize the changes in the latest commit.", "label": 0}
+{"text": "Check git status and list any untracked files.", "label": 0}
+{"text": "Why is the hook returning an empty JSON object here?", "label": 0}
+{"text": "List all environment variables read by the server.", "label": 0}
+{"text": "Compare the FP32 and INT8 parity thresholds.", "label": 0}
+{"text": "Audit the error handling in the socket client.", "label": 0}
+{"text": "Show me the systemd unit configuration for this service.", "label": 0}
+{"text": "Does the tokenizer truncate inputs longer than 512 tokens?", "label": 0}
+{"text": "Inspect the logs for recent inference errors.", "label": 0}

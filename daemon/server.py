@@ -11,6 +11,7 @@ import signal
 import socket
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -18,26 +19,14 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
-def apply_pooling(
-    last_hidden_state: np.ndarray, attention_mask: np.ndarray, pooling: str
-) -> np.ndarray:
-    """Apply pooling and optional L2 normalization to token embeddings."""
-    if pooling.startswith("cls"):
-        emb = last_hidden_state[:, 0, :]
-    elif pooling.startswith("mean"):
-        mask = attention_mask[:, :, None].astype(np.float32)
-        summed = np.sum(last_hidden_state * mask, axis=1)
-        counts = np.clip(np.sum(mask, axis=1), a_min=1e-9, a_max=None)
-        emb = summed / counts
-    else:
-        raise ValueError(f"Unsupported pooling mode: {pooling!r}")
+from clearance_common import apply_pooling, default_socket_path  # noqa: E402
 
-    if pooling.endswith("_norm"):
-        norms = np.linalg.norm(emb, axis=1, keepdims=True)
-        emb = emb / np.clip(norms, a_min=1e-12, a_max=None)
-
-    return emb
+MAX_LINE_BYTES = 65536
+MAX_TEXT_CHARS = 8192
 
 
 def sigmoid(x: float) -> float:
@@ -86,7 +75,8 @@ class ClearanceModel:
     def predict(self, text: str) -> tuple[float, bool, float]:
         """Score a prompt and return (prob, trigger, latency_ms)."""
         t0 = time.perf_counter()
-        enc = self.tokenizer.encode(f"{self.prefix}{text}")
+        bounded_text = text[:MAX_TEXT_CHARS]
+        enc = self.tokenizer.encode(f"{self.prefix}{bounded_text}")
         input_ids = np.asarray([enc.ids], dtype=np.int64)
         attention_mask = np.asarray([enc.attention_mask], dtype=np.int64)
         (last_hidden,) = self.session.run(
@@ -110,38 +100,40 @@ def default_model_dir() -> Path:
     return Path.home() / ".local" / "share" / "clearance" / "model"
 
 
-def default_socket_path() -> Path:
-    env_sock = os.environ.get("CLEARANCE_SOCKET_PATH")
-    if env_sock:
-        return Path(env_sock).expanduser()
-    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    return Path(runtime_dir) / "clearance.sock"
-
-
 def handle_connection(conn: socket.socket, model: ClearanceModel) -> None:
     """Process newline-delimited JSON requests on a single client connection."""
-    conn.settimeout(2.0)
-    with conn:
-        reader = conn.makefile("r", encoding="utf-8", errors="replace")
-        for raw_line in reader:
-            line = raw_line.strip()
-            if not line:
-                continue
-            try:
-                payload: Any = json.loads(line)
-                if not isinstance(payload, dict) or not isinstance(
-                    payload.get("text"), str
-                ):
-                    raise ValueError("Request must be a JSON object with string 'text'")
-                prob, trigger, latency_ms = model.predict(payload["text"])
-                response = {
-                    "prob": round(prob, 6),
-                    "trigger": trigger,
-                    "latency_ms": round(latency_ms, 3),
-                }
-            except Exception as exc:
-                response = {"error": str(exc)}
-            conn.sendall((json.dumps(response) + "\n").encode("utf-8"))
+    conn.settimeout(0.5)
+    try:
+        with conn, conn.makefile("r", encoding="utf-8", errors="replace") as reader:
+            while True:
+                raw_line = reader.readline(MAX_LINE_BYTES + 1)
+                if not raw_line:
+                    break
+                if len(raw_line) > MAX_LINE_BYTES:
+                    response = {"error": f"Request exceeds {MAX_LINE_BYTES} byte limit"}
+                    conn.sendall((json.dumps(response) + "\n").encode("utf-8"))
+                    break
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    payload: Any = json.loads(line)
+                    if not isinstance(payload, dict) or not isinstance(
+                        payload.get("text"), str
+                    ):
+                        raise ValueError("Request must be a JSON object with string 'text'")
+                    prob, trigger, latency_ms = model.predict(payload["text"])
+                    response = {
+                        "prob": round(prob, 6),
+                        "trigger": trigger,
+                        "threshold": round(model.threshold, 4),
+                        "latency_ms": round(latency_ms, 3),
+                    }
+                except Exception as exc:
+                    response = {"error": str(exc)}
+                conn.sendall((json.dumps(response) + "\n").encode("utf-8"))
+    except OSError as exc:
+        print(f"client connection error: {exc}", file=sys.stderr, flush=True)
 
 
 def serve(model_dir: Path, socket_path: Path) -> None:
@@ -170,19 +162,17 @@ def serve(model_dir: Path, socket_path: Path) -> None:
             f"clearance daemon listening on {socket_path} (model={model_dir})",
             flush=True,
         )
-        while running:
-            try:
-                conn, _ = server_sock.accept()
-            except TimeoutError:
-                continue
-            except OSError:
-                if not running:
-                    break
-                raise
-            try:
-                handle_connection(conn, model)
-            except OSError as exc:
-                print(f"client connection error: {exc}", file=sys.stderr, flush=True)
+        with ThreadPoolExecutor(max_workers=4, thread_name_prefix="clearance") as pool:
+            while running:
+                try:
+                    conn, _ = server_sock.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    if not running:
+                        break
+                    raise
+                pool.submit(handle_connection, conn, model)
     finally:
         server_sock.close()
         if socket_path.exists() or socket_path.is_socket():

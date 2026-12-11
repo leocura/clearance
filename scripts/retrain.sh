@@ -32,14 +32,17 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --prompts)
+      [[ $# -ge 2 ]] || { echo "Error: --prompts requires a value" >&2; exit 2; }
       PROMPTS_PATH="$2"
       shift 2
       ;;
     --model-dir)
+      [[ $# -ge 2 ]] || { echo "Error: --model-dir requires a value" >&2; exit 2; }
       MODEL_DIR="$2"
       shift 2
       ;;
     --threshold)
+      [[ $# -ge 2 ]] || { echo "Error: --threshold requires a value" >&2; exit 2; }
       THRESHOLD_OVERRIDE="$2"
       shift 2
       ;;
@@ -104,9 +107,15 @@ with path.open("r", encoding="utf-8") as f:
             pos += 1
         else:
             neg += 1
-        if text in seen_texts:
+        norm = " ".join(text.strip().split())
+        if norm in seen_texts:
+            if seen_texts[norm] != label:
+                raise ValueError(
+                    f"Line {line_num}: conflicting labels for duplicate prompt {norm!r} "
+                    f"({seen_texts[norm]} vs {label})"
+                )
             duplicates += 1
-        seen_texts[text] = label
+        seen_texts[norm] = label
 
 if total < 20:
     raise ValueError(f"Dataset too small: {total} rows (minimum 20 required)")
@@ -134,45 +143,53 @@ echo "==> [2/5] Training SetFit model"
   --prompts "${PROMPTS_PATH}" \
   --out-dir "${BUILD_DIR}"
 
-mkdir -p "${MODEL_DIR}"
+mkdir -p "$(dirname "${MODEL_DIR}")"
 STAGING_DIR="$(mktemp -d "${MODEL_DIR}.staging.XXXXXX")"
-cleanup_staging() {
+PREV_DIR=""
+cleanup_all() {
   if [[ -n "${STAGING_DIR:-}" && -d "${STAGING_DIR}" ]]; then
     rm -rf "${STAGING_DIR}"
   fi
+  if [[ -n "${PREV_DIR:-}" && -d "${PREV_DIR}" && ! -d "${MODEL_DIR}" ]]; then
+    mv "${PREV_DIR}" "${MODEL_DIR}" || true
+  fi
 }
-trap cleanup_staging EXIT
+trap cleanup_all EXIT
 
 echo "==> [3/5] Exporting INT8 ONNX & verifying parity in staging dir: ${STAGING_DIR}"
+EXPORT_METRICS_PATH="${BUILD_DIR}/export_metrics.json"
 EXPORT_ARGS=(
   --model-dir "${BUILD_DIR}/setfit-model"
   --eval-path "${BUILD_DIR}/eval.jsonl"
   --metrics-path "${BUILD_DIR}/train_metrics.json"
+  --export-metrics-path "${EXPORT_METRICS_PATH}"
   --out-dir "${STAGING_DIR}"
 )
 if [[ -n "${THRESHOLD_OVERRIDE}" ]]; then
   EXPORT_ARGS+=(--threshold "${THRESHOLD_OVERRIDE}")
 fi
 
-EXPORT_LOG="$(mktemp)"
-cleanup_all() {
-  rm -f "${EXPORT_LOG:-}"
-  cleanup_staging
-}
-trap cleanup_all EXIT
+"${TRAIN_PYTHON}" "${REPO_ROOT}/trainer/export.py" "${EXPORT_ARGS[@]}"
 
-"${TRAIN_PYTHON}" "${REPO_ROOT}/trainer/export.py" "${EXPORT_ARGS[@]}" | tee "${EXPORT_LOG}"
-
-echo "==> [4/5] Parity passed; atomically swapping bundle into ${MODEL_DIR}"
+echo "==> [4/5] Parity passed; atomically swapping bundle directory into ${MODEL_DIR}"
 for fname in model_quantized.onnx tokenizer.json head.json; do
   if [[ ! -f "${STAGING_DIR}/${fname}" ]]; then
     echo "Error: expected staged artifact missing: ${STAGING_DIR}/${fname}" >&2
     exit 1
   fi
-  mv -f "${STAGING_DIR}/${fname}" "${MODEL_DIR}/${fname}"
 done
-rmdir "${STAGING_DIR}"
+
+if [[ -d "${MODEL_DIR}" ]]; then
+  PREV_DIR="${MODEL_DIR}.prev.$$"
+  rm -rf "${PREV_DIR}"
+  mv "${MODEL_DIR}" "${PREV_DIR}"
+fi
+mv "${STAGING_DIR}" "${MODEL_DIR}"
 STAGING_DIR=""
+if [[ -n "${PREV_DIR}" && -d "${PREV_DIR}" ]]; then
+  rm -rf "${PREV_DIR}"
+  PREV_DIR=""
+fi
 
 SMOKE_JSON='{"skipped": true}'
 if [[ "${SKIP_RESTART}" -eq 0 ]]; then
@@ -191,7 +208,8 @@ import os
 import socket
 import time
 
-sock_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "clearance.sock")
+runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+sock_path = os.path.join(runtime_dir, "clearance.sock")
 deadline = time.monotonic() + 5.0
 last_err = None
 while time.monotonic() < deadline:
@@ -220,9 +238,8 @@ else
 fi
 
 echo "==> Minimodel Card"
-"${TRAIN_PYTHON}" - "${BUILD_DIR}" "${MODEL_DIR}" "${DATASET_STATS}" "${EXPORT_LOG}" "${SMOKE_JSON}" <<'PY'
+"${TRAIN_PYTHON}" - "${BUILD_DIR}" "${MODEL_DIR}" "${DATASET_STATS}" "${EXPORT_METRICS_PATH}" "${SMOKE_JSON}" <<'PY'
 import json
-import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -230,7 +247,7 @@ from pathlib import Path
 build_dir = Path(sys.argv[1])
 model_dir = Path(sys.argv[2])
 dataset_stats = json.loads(sys.argv[3])
-export_log = Path(sys.argv[4]).read_text(encoding="utf-8")
+export_metrics = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
 smoke = json.loads(sys.argv[5])
 
 train_metrics = json.loads((build_dir / "train_metrics.json").read_text(encoding="utf-8"))
@@ -239,14 +256,6 @@ head = json.loads((model_dir / "head.json").read_text(encoding="utf-8"))
 active_threshold = float(head["threshold"])
 sweep = train_metrics.get("sweep", [])
 eval_at_thresh = min(sweep, key=lambda r: abs(r["threshold"] - active_threshold)) if sweep else {}
-
-fp32_match = re.search(
-    r"FP32 ONNX parity .*?: max_abs_diff=([^,]+), mean_abs_diff=([^\s]+)", export_log
-)
-int8_match = re.search(
-    r"INT8 ONNX parity .*?: max_abs_diff=([^,]+), mean_abs_diff=([^,]+), threshold_flips=(\d+)",
-    export_log,
-)
 
 artifacts = {}
 total_bytes = 0
@@ -269,11 +278,11 @@ card = {
     },
     "eval_metrics_at_threshold": eval_at_thresh,
     "parity": {
-        "fp32_max_abs_diff": float(fp32_match.group(1)) if fp32_match else None,
-        "fp32_mean_abs_diff": float(fp32_match.group(2)) if fp32_match else None,
-        "int8_max_abs_diff": float(int8_match.group(1)) if int8_match else None,
-        "int8_mean_abs_diff": float(int8_match.group(2)) if int8_match else None,
-        "int8_threshold_flips": int(int8_match.group(3)) if int8_match else None,
+        "fp32_max_abs_diff": export_metrics.get("fp32_max_abs_diff"),
+        "fp32_mean_abs_diff": export_metrics.get("fp32_mean_abs_diff"),
+        "int8_max_abs_diff": export_metrics.get("int8_max_abs_diff"),
+        "int8_mean_abs_diff": export_metrics.get("int8_mean_abs_diff"),
+        "int8_threshold_flips": export_metrics.get("int8_threshold_flips"),
     },
     "artifacts": {
         "dir": str(model_dir),

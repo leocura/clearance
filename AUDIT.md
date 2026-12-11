@@ -1,122 +1,140 @@
-# Clearance Codebase Audit
+# Auditoria do Codebase — Clearance
 
-**Scope:** Full-project static review and non-destructive environment/schema checks across `daemon/`, `hook/`, `trainer/`, `scripts/`, `prompts.jsonl`, and project root artifacts.  
-**Date:** 2026-12-10
-
----
-
-## Executive Summary
-
-The overall architecture—isolating offline SetFit training (`.venv-train`) from a slim INT8 ONNX Unix-socket daemon (`.venv-runtime`) and a stdlib-only `agy` `PreInvocation` hook—is clean and well-aligned with the latency and dependency goals. Static compilation (`py_compile`), runtime imports (`onnxruntime`, `tokenizers`, `numpy`), and `prompts.jsonl` validation (120 balanced ASCII records, 0 duplicates) all pass.
-
-However, the audit identified **14 concrete issues** across correctness, concurrency, ML evaluation methodology, deployment atomicity, and repository hygiene. The most impactful are:
-1. **Single-client blocking in `daemon/server.py`**, where one slow or persistent client stalls the entire daemon beyond the hook's 500 ms fail-open timeout.
-2. **Non-transactional model writes in `trainer/export.py` and `scripts/retrain.sh`**, which can leave the live model directory in a mixed or broken state on failure.
-3. **253+ MiB of orphaned ONNX/quantization temp files** left in the repository root.
-4. **Threshold-sweep saturation on a 24-sample eval split**, where all thresholds from `0.50` to `0.90` produce identical metrics.
+**Escopo:** Revisão estática completa e análise de alinhamento arquitetural em `daemon/`, `hook/`, `trainer/`, `scripts/`, `prompts.jsonl`, `plan.md` e `README.md`.  
+**Data:** 2026-12-10
 
 ---
 
-## Findings by Severity
+## Resumo Executivo
 
-### High
+A arquitetura geral — isolar o treino offline SetFit (`.venv-train`) de um daemon leve em INT8 ONNX via Unix socket (`.venv-runtime`) e de um hook `PreInvocation` 100% stdlib para o `agy` — está bem alinhada com os objetivos de latência e isolamento de dependências. Destaques positivos incluem a deteção automática de pooling (`cls_norm`) em `trainer/export.py` e a geração de `model_card.json` em `scripts/retrain.sh`.
 
-#### 1. Single-threaded `accept()` loop blocks all clients on one slow/idle connection
-- **Location:** `daemon/server.py` (`handle_connection` L121–145, `serve` L173–185)
-- **Issue:** `serve()` accepts a connection and synchronously runs `handle_connection()` until EOF. `handle_connection()` uses `conn.settimeout(2.0)` and loops `for raw_line in reader:`. If a client connects and keeps the socket open without closing (or stalls mid-line), the entire daemon blocks for up to 2.0 s per read—exceeding `clearance_hook.py`'s `0.5 s` timeout and causing concurrent `agy` invocations to fail open.
-- **Recommendation:** Handle each accepted socket in a short-lived worker thread (e.g., `concurrent.futures.ThreadPoolExecutor(max_workers=4)`), or switch to `selectors`/`asyncio` and enforce a per-request deadline (e.g., `0.5 s`) and single-request-per-connection if persistent connections aren't needed.
-
-#### 2. `export.py` overwrites live `out_dir` artifacts before `verify_parity()` runs
-- **Location:** `trainer/export.py` (`main` L266–325)
-- **Issue:** `--out-dir` defaults to `~/.local/share/clearance/model`. `main()` writes `tokenizer.json`, `head.json`, and `model_quantized.onnx` directly into `out_dir` *before* calling `verify_parity()` (L318). If `export.py` is run directly (outside `retrain.sh`) and parity fails, the live model directory is already overwritten with unverified/broken artifacts.
-- **Recommendation:** Export into a temporary staging directory first, run `verify_parity()` against the staged files, and only write/move into `out_dir` after parity passes.
-
-#### 3. Non-atomic 3-file swap in `scripts/retrain.sh`
-- **Location:** `scripts/retrain.sh` (L166–175)
-- **Issue:** `retrain.sh` moves `model_quantized.onnx`, `tokenizer.json`, and `head.json` into `${MODEL_DIR}` one file at a time inside a `for` loop. If `mv` fails mid-loop or the daemon restarts during the loop, `${MODEL_DIR}` is left with a mismatched model/tokenizer/head bundle.
-- **Recommendation:** Stage into `${MODEL_DIR}.new` (or a sibling directory), and perform a directory-level swap (e.g., `mv "${MODEL_DIR}" "${MODEL_DIR}.prev" && mv "${STAGING_DIR}" "${MODEL_DIR}"`, removing `.prev` on success and rolling back on failure).
+Foram identificados **18 problemas concretos** (incluindo 5 falhas de comportamento e ML não cobertas na auditoria anterior) distribuídos por concorrência, higiene do hook, qualidade de dados, atomicidade de deploy e dívida técnica.
 
 ---
 
-### Medium
+## Achados por Severidade
 
-#### 4. `trainer/export.py` INT8 parity bound (`2e-2`) contradicts `plan.md` / `README.md` (`1e-3`)
-- **Location:** `trainer/export.py` (L229–252, L272–273), `plan.md` (L77), `trainer/.build/model_card.json` (L27–31)
-- **Issue:** `plan.md` specifies `max(abs(onnx_prob - pytorch_setfit_prob)) < 1e-3`. In `export.py`, `--max-diff 1e-3` is only enforced on **FP32** ONNX (`fp32_max_abs_diff = 2.0e-7`), while **INT8** ONNX uses `--max-quant-diff 2e-2` (actual `int8_max_abs_diff = 9.13e-3`, nearly 10× higher than `1e-3`).
-- **Recommendation:** Keep `2e-2` (or `1e-2` + `threshold_flips == 0`) for INT8 dynamic quantization, as `1e-3` is unrealistic for INT8, and update `plan.md` and `README.md` to document the two distinct parity gates (`FP32 < 1e-3`, `INT8 < 2e-2` with `0` flips).
+### Alta
 
-#### 5. Threshold sweep has zero discriminating power on 24 eval samples + data-leakage risk
-- **Location:** `trainer/train.py` (`sweep_thresholds` L48–74, L86–92), `trainer/.build/train_metrics.json` (L7–71)
-- **Issue:** On the 24-sample eval split, every threshold from `0.50` to `0.90` yields identical metrics (`precision=1.0`, `recall=0.833`, `f1=0.909`, `positives=10`), so `chosen_threshold = 0.8` is selected purely by tie-breaker. Additionally, as active-learning examples are appended to `prompts.jsonl` and `retrain.sh` re-runs with `random_state=42`, the 80/20 split shifts without deduplication or a locked holdout set, risking train/eval leakage if near-duplicates are added.
-- **Recommendation:** Deduplicate `prompts.jsonl` before splitting (or group-split normalized text), and maintain a separate locked holdout set (or k-fold cross-validation on the training set) for threshold calibration as the dataset grows.
+#### 1. Bug estrutural em `STAGE1_PATH_RE` deixa escapar `plan.md`, caminhos absolutos e caminhos com pontuação
+- **Localização:** `hook/clearance_hook.py` (`STAGE1_PATH_RE`)
+- **Problema:**
+  1. Os prefixos `~?/` e `(?:\.\.?/)` estão ligados diretamente a `(?:\s|$|:)`, fazendo match apenas com `/` ou `./` isolados — caminhos absolutos (`/home/leocura/app.py`) e diretórios sem extensão (`src/api/auth`) falham o Stage 1.
+  2. Ficheiros na raiz sem barra (`plan.md`, `server.py`, `hooks.json`) não fazem match. Prompts do fluxo de fases como `"Read plan.md first and implement Phase 2"` escapam ao Stage 1 e vão para inferência no modelo.
+  3. Caminhos entre aspas, crases, parênteses ou seguidos de pontuação (`"src/app.py"`, `(daemon/server.py)`, `trainer/train.py.`) também falham os limites `(?:^|\s)` e `(?:\s|$|:)`.
+- **Recomendação:** Reescrever `STAGE1_PATH_RE` para aceitar delimitadores comuns (`"`, `'`, `` ` ``, `(`, `)`, `,`, `.`, `;`, `:`), caminhos absolutos/relativos com múltiplos segmentos e ficheiros isolados com extensões conhecidas (ex.: `.md`, `.py`, `.ts`, `.json`, `.sh`).
 
-#### 6. Unbounded prompt tokenization & line buffering in `daemon/server.py`
-- **Location:** `daemon/server.py` (`ClearanceModel.predict` L89, `handle_connection` L125–126)
-- **Issue:** `handle_connection` reads arbitrarily long lines via `for raw_line in reader:`, and `self.tokenizer.encode(...)` tokenizes the entire string in Rust before `enable_truncation(max_length=512)` slices the result. A multi-megabyte prompt (e.g., pasted logs/dumps that slip past Stage 1) will spike memory and CPU latency.
-- **Recommendation:** Cap request line size (e.g., 64 KiB) and/or slice `text` to a safe character ceiling (e.g., `text[:8192]`) before calling `tokenizer.encode()`.
+#### 2. `mark_conversation_seen()` desativa o hook para o resto da conversa mesmo sem disparar ou em falha do daemon
+- **Localização:** `hook/clearance_hook.py` (`run_hook`)
+- **Problema:**
+  1. `mark_conversation_seen(conversation_id)` é chamado *antes* de `query_daemon()`. Se o daemon estiver reiniciando ou estourar o timeout (`result is None`), a conversa fica marcada permanentemente sem nunca ter passado por inferência.
+  2. Mesmo quando o daemon responde `triggered == False`, a conversa é marcada como vista. Um Turno 1 inocente (ex.: uma pergunta rápida ou pedido claro) silencia o hook para o Turno 2, mesmo que o usuário peça algo vago depois (`"now build an admin panel"`).
+- **Recomendação:** Chamar `mark_conversation_seen(conversation_id)` apenas depois que `query_daemon()` retornar sucesso **e** `triggered is True`.
 
-#### 7. `hook/clearance_hook.py` marks conversation seen before daemon query & leaks `makefile` wrapper
-- **Location:** `hook/clearance_hook.py` (`run_hook` L196–200, `query_daemon` L128–129)
-- **Issue:**
-  1. `mark_conversation_seen(conversation_id)` runs *before* `query_daemon()`. If the daemon is restarting or times out (`result is None`), the conversation is permanently marked seen even though no inference ran.
-  2. `reader = sock.makefile(...)` is not wrapped in a `with` block (`with sock.makefile(...) as reader:`). In CPython, `socket.makefile()` increments `_io_refs` on the socket, keeping the underlying file descriptor open until `reader` is garbage-collected (harmless in one-shot CLI execution, but leaks FDs if `run_hook` is called in-process or in tests). Same pattern exists in `daemon/server.py` (L125).
-- **Recommendation:** Move `mark_conversation_seen(conversation_id)` to after `query_daemon()` returns a non-`None` result, and use `with sock.makefile(...) as reader:` in both `clearance_hook.py` and `daemon/server.py`.
+#### 3. Loop `accept()` síncrono em `daemon/server.py` bloqueia todos os clientes concorrentes
+- **Localização:** `daemon/server.py` (`handle_connection`, `serve`)
+- **Problema:** `serve()` aceita uma conexão e executa `handle_connection()` sincronamente até EOF com `conn.settimeout(2.0)`. Se um cliente mantiver o socket aberto ou travar no meio de uma linha, o daemon inteiro bloqueia por até 2,0 s — excedendo o timeout fail-open de `0.5 s` de `clearance_hook.py`.
+- **Recomendação:** Atender cada conexão num `ThreadPoolExecutor(max_workers=4)` (ou `selectors`/`asyncio`), com deadline curto por requisição (ex.: `0.5 s`) e uma requisição por conexão caso conexões persistentes não sejam necessárias.
 
-#### 8. `Stage 1` path regex misses quoted/parenthesized/punctuated paths
-- **Location:** `hook/clearance_hook.py` (`STAGE1_PATH_RE` L37–39)
-- **Issue:** `STAGE1_PATH_RE` requires `(?:^|\s)` before and `(?:\s|$|:)` after the path. Prompts like `fix "src/app.py"`, `check (daemon/server.py)`, or `update trainer/train.py.` fail to match Stage 1 and fall through to Stage 2 inference.
-- **Recommendation:** Broaden boundary anchors to allow common delimiters/punctuation (e.g., quotes, backticks, parentheses, trailing `,`, `.`, `;`).
+#### 4. `trainer/export.py` sobrescreve `out_dir` antes de `verify_parity()` rodar
+- **Localização:** `trainer/export.py` (`main`)
+- **Problema:** `--out-dir` aponta por padrão para `~/.local/share/clearance/model`. O script grava `tokenizer.json`, `head.json` e `model_quantized.onnx` diretamente em `out_dir` *antes* de chamar `verify_parity()`. Se `export.py` for executado fora de `retrain.sh` e a paridade falhar, o diretório de produção já terá sido corrompido.
+- **Recomendação:** Exportar primeiro para um diretório temporário de staging, rodar `verify_parity()` nos ficheiros de staging e só mover para `out_dir` após a aprovação.
 
-#### 9. `scripts/retrain.sh` smoke test crashes if `XDG_RUNTIME_DIR` is unset & parses logs with brittle regexes
-- **Location:** `scripts/retrain.sh` (L32–60, L194, L243–249)
-- **Issue:**
-  1. The smoke test reads `os.environ["XDG_RUNTIME_DIR"]` directly without the `/run/user/{os.getuid()}` fallback used by `daemon/server.py` and `hook/clearance_hook.py`.
-  2. `model_card.json` parity metrics are scraped from `export.py` stdout via regexes (`FP32 ONNX parity ...`), so any log format change silently sets parity fields to `null`.
-  3. CLI flag parsing (`--prompts`, `--model-dir`, `--threshold`) accesses `$2` without checking `$# -ge 2`, producing a raw `set -u` unbound-variable error instead of a usage message.
-- **Recommendation:** Use `os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"` in the smoke test, have `export.py` write a structured `export_metrics.json` file, and guard `$2` in the `case` statement.
+#### 5. Troca não-atómica de 3 ficheiros em `scripts/retrain.sh`
+- **Localização:** `scripts/retrain.sh`
+- **Problema:** O script move `model_quantized.onnx`, `tokenizer.json` e `head.json` um a um dentro de um `for` para `${MODEL_DIR}`. Uma falha no meio do loop ou um reinício concorrente do daemon pode deixar o bundle com versões misturadas.
+- **Recomendação:** Preparar o bundle completo num diretório irmão (`${MODEL_DIR}.new`) e fazer swap no nível de diretório (com backup `.prev` e rollback em caso de erro).
 
 ---
 
-### Low / Technical Debt
+### Média
 
-#### 10. Orphaned 253.6 MiB temporary ONNX/quantization files in repository root
-- **Location:** `/home/leocura/Projects/clearance/`
-  - `e10e6862-f48a-11f1-b775-698ba1097dd8.data` (132,848,640 bytes, mode `0600`)
-  - `f646da34-f48a-11f1-a69c-8b0c3e75a3d1.data` (132,848,640 bytes, mode `0600`)
-  - `sym_shape_infer_temp.onnx` (257,488 bytes)
-- **Issue:** Leftover intermediate files from `onnxruntime.quantization` / symbolic shape inference running with CWD at the repo root.
-- **Recommendation:** Delete these three files, run `quantize_dynamic` with `cwd` inside the `TemporaryDirectory` (or pass `use_external_data_format=False`), and add a `.gitignore` covering `*.onnx`, `*.data`, `.venv-*/`, `trainer/.build/`, and `__pycache__/`.
+#### 6. Viés de distribuição em `prompts.jsonl` e ausência de filtro de perguntas no Stage 1
+- **Localização:** `prompts.jsonl`, `hook/clearance_hook.py` (`is_stage1_skip`)
+- **Problema:** Os 60 exemplos `label: 0` em `prompts.jsonl` são quase exclusivamente comandos imperativos de implementação claros — não há exemplos de perguntas exploratórias, pedidos de explicação, code review ou comandos operacionais curtos (`"how does auth work here?"`, `"why did this test fail?"`, `"review the diff"`). Como `is_stage1_skip()` também não filtra perguntas (`what`/`why`/`how`/`explain`), perguntas abertas no Turno 1 caem fora da distribuição de treino e arriscam falsos positivos de `/grill-me`.
+- **Recomendação:** Adicionar filtro de perguntas puras/debug no Stage 1 e incluir 15–20 exemplos reais de perguntas e comandos operacionais curtos como `label: 0` em `prompts.jsonl`.
 
-#### 11. Duplicated logic across `trainer/export.py`, `daemon/server.py`, and `hook/clearance_hook.py`
-- **Location:** `apply_pooling()` (`trainer/export.py` L48–66 & `daemon/server.py` L22–40), `sigmoid()` (`trainer/export.py` L69–71 & `daemon/server.py` L43–48), `default_socket_path()` / `get_socket_path()` (`daemon/server.py` L113–118 & `hook/clearance_hook.py` L77–82).
-- **Issue:** Bug fixes or new pooling modes must be manually synced across files.
-- **Recommendation:** Acceptable for `clearance_hook.py` (must remain zero-dependency standalone stdlib), but `trainer/export.py` and `daemon/server.py` can share a tiny stdlib/numpy helper module or be kept explicitly tested for parity.
+#### 7. Duplicados com labels contraditórios passam em silêncio em `scripts/retrain.sh`
+- **Localização:** `scripts/retrain.sh` (bloco de validação `[1/5]`)
+- **Problema:** O validador apenas conta `duplicates += 1` e sobrescreve `seen_texts[text] = label` sem abortar nem deduplicar. No ciclo de active learning, se um prompt corrigido for adicionado ao fim de `prompts.jsonl` mantendo uma versão antiga com label oposto, o modelo treinará com sinais conflitantes sem aviso.
+- **Recomendação:** Normalizar o texto (strip/whitespace) na validação, **falhar com erro** se o mesmo texto aparecer com labels conflitantes, e deduplicar ocorrências idênticas antes do split em `trainer/train.py`.
 
-#### 12. Schema validation gaps in `trainer/train.py` vs `scripts/retrain.sh`
-- **Location:** `trainer/train.py` (`load_prompts` L31, L124) vs `scripts/retrain.sh` (L98–101)
-- **Issue:**
-  1. `train.py` uses `label not in (0, 1)`, which accepts booleans (`True`/`False`), and allows empty/whitespace-only `text`.
-  2. `train.py` L124 hardcodes `[:, 1]` on `predict_proba()` instead of indexing `list(model.model_head.classes_).index(1)` as `export.py` does.
-  3. `export.py` L297–298 assumes `classes_ == [0, 1]` when extracting `coef_[0]` and `intercept_[0]`; if `classes_` were ever `[1, 0]`, `verify_parity` would fail or flip signs.
-- **Recommendation:** Align `train.py`'s `load_prompts` with `retrain.sh`'s stricter checks, index `classes_.index(1)` in `train.py`, and assert `classes == [0, 1]` in `export.py`.
+#### 8. Saturação do threshold sweep em 24 amostras + ausência de holdout fixo
+- **Localização:** `trainer/train.py` (`sweep_thresholds`, `train_test_split`)
+- **Problema:**
+  1. Com apenas 24 exemplos na validação, todos os thresholds entre `0.50` e `0.90` produzem métricas idênticas, escolhendo `0.80` apenas por critério de desempate.
+  2. A cada retreino com novos exemplos em `prompts.jsonl`, o split 80/20 com `random_state=42` embaralha novamente todo o conjunto, sem holdout fixo — impossibilitando comparar versões de forma honesta e criando risco de vazamento com quase-duplicados.
+  3. O modelo exportado descarta 20% dos dados disponíveis no treino final.
+- **Recomendação:** Manter um `eval.jsonl` fixo separado de `prompts.jsonl` para avaliação consistente, ou calibrar o threshold via K-fold CV e retreinar em 100% dos dados antes de exportar.
 
-#### 13. Unbounded state files & plaintext prompt logging
-- **Location:** `hook/clearance_hook.py` (`log_decision` L152–166, `mark_conversation_seen` L106–114)
-- **Issue:** `~/.local/state/clearance/decisions.jsonl` grows without bound and stores full user prompts in plaintext; `clearance-seen/` marker files are never pruned.
-- **Recommendation:** Add simple log rotation (e.g., truncate/rotate above 5–10 MiB) and consider pruning `clearance-seen/` markers older than 7 days if `/tmp` is used.
+#### 9. Limite de paridade INT8 (`2e-2`) contradiz `plan.md` e `README.md` (`1e-3`)
+- **Localização:** `trainer/export.py`, `plan.md`, `README.md`
+- **Problema:** `plan.md` e `README.md` documentam paridade `< 1e-3`, mas `export.py` aplica `1e-3` apenas ao ONNX FP32 e usa `--max-quant-diff 2e-2` para o ONNX INT8 (onde o desvio real fica em torno de `9e-3`).
+- **Recomendação:** Manter os dois gates em `export.py` (`FP32 < 1e-3` e `INT8 < 2e-2` com `0` flips no threshold) e atualizar `plan.md` e `README.md` para refletir a regra real.
 
-#### 14. Missing git repository, `.gitignore`, and automated tests
-- **Location:** Project root, `daemon/clearance.service`
-- **Issue:** No `.git` repository or `.gitignore` exists; no unit/integration tests cover `clearance_hook.py` Stage 1 regexes, fail-open behavior, or `daemon/server.py` protocol handling; `plan.md` still has unchecked `- [ ]` items for completed Phases 1–4.
-- **Recommendation:** Initialize git with `.gitignore`, add a lightweight `pytest` / `unittest` suite for `hook/` and `daemon/`, and archive or update `plan.md`.
+#### 10. Leitura de linha e tokenização sem limite de tamanho em `daemon/server.py`
+- **Localização:** `daemon/server.py` (`ClearanceModel.predict`, `handle_connection`)
+- **Problema:** `for raw_line in reader:` aceita linhas de tamanho arbitrário e `self.tokenizer.encode(...)` tokeniza a string inteira em Rust antes de truncar em 512 tokens. Um prompt muito grande que passe pelo Stage 1 causa pico de memória e latência.
+- **Recomendação:** Limitar o tamanho máximo da linha lida (ex.: 64 KiB) e fatiar `text[:8192]` antes de chamar `tokenizer.encode()`.
+
+#### 11. `socket.makefile()` sem context manager (`with`)
+- **Localização:** `hook/clearance_hook.py` (`query_daemon`), `daemon/server.py` (`handle_connection`)
+- **Problema:** `reader = sock.makefile(...)` não é fechado explicitamente via `with`. No CPython, `makefile()` incrementa `_io_refs` no socket, mantendo o file descriptor aberto até o GC (problema em testes ou chamadas repetidas no mesmo processo).
+- **Recomendação:** Envolver ambos os usos em `with sock.makefile(...) as reader:`.
+
+#### 12. Fragilidades no `scripts/retrain.sh` (smoke test, regex em stdout e parsing de flags)
+- **Localização:** `scripts/retrain.sh`
+- **Problema:**
+  1. O smoke test acessa `os.environ["XDG_RUNTIME_DIR"]` diretamente, quebrando se a variável não estiver definida (sem o fallback `/run/user/{os.getuid()}` usado no daemon e no hook).
+  2. As métricas de paridade do `model_card.json` são extraídas via regex do stdout de `export.py`, podendo virar `null` silenciosamente em qualquer mudança de log.
+  3. As flags `--prompts`, `--model-dir` e `--threshold` leem `$2` sem verificar `$# -ge 2`, gerando erro bruto de `set -u`.
+- **Recomendação:** Adicionar fallback de `XDG_RUNTIME_DIR`, fazer `export.py` gravar um `export_metrics.json` estruturado e validar `$# -ge 2` no `case` de argumentos.
 
 ---
 
-## Non-Destructive Checks Performed
+### Baixa / Dívida Técnica
 
-| Check | Result |
-| --- | --- |
-| `py_compile` (`trainer/train.py`, `trainer/export.py`, `daemon/server.py`, `hook/clearance_hook.py`) | Passed |
-| `.venv-runtime` imports (`onnxruntime`, `tokenizers`, `numpy`) | Passed |
-| `prompts.jsonl` schema & balance check | 120 lines, `{1: 60, 0: 60}`, 0 duplicates, 0 non-ASCII |
-| `~/.local/share/clearance/model` & `systemctl --user status` | Not accessible from sandbox (expected) |
+#### 13. `decisions.jsonl` sem contexto de threshold/conversa e com `ensure_ascii=True`
+- **Localização:** `hook/clearance_hook.py` (`log_decision`)
+- **Problema:** O log grava apenas `ts`, `prompt`, `prob` e `triggered`, sem o `threshold` vigente no momento (dificultando auditoria histórica após retreinos) nem `conversation_id`. Além disso, `ensure_ascii=True` escapa acentos em prompts não-ASCII.
+- **Recomendação:** Retornar `threshold` na resposta do daemon (opcionalmente) ou registar `conversation_id` e usar `ensure_ascii=False`.
+
+#### 14. 253,6 MiB de ficheiros temporários ONNX/quantização órfãos na raiz do repositório
+- **Localização:** Raiz do workspace local (`*.data`, `sym_shape_infer_temp.onnx`)
+- **Problema:** Ficheiros intermediários gerados pelo `onnxruntime.quantization` quando executado com CWD na raiz do projeto.
+- **Recomendação:** Remover os ficheiros órfãos locais e executar `quantize_dynamic` com CWD dentro do `TemporaryDirectory` (ou `use_external_data_format=False`).
+
+#### 15. Lógica duplicada entre `export.py`, `server.py` e `clearance_hook.py`
+- **Localização:** `apply_pooling()`, `sigmoid()`, `default_socket_path()` / `get_socket_path()`
+- **Problema:** Qualquer ajuste de pooling ou caminho de socket precisa ser sincronizado manualmente entre múltiplos ficheiros.
+- **Recomendação:** Manter `clearance_hook.py` autocontido (zero dependências), mas extrair um módulo mínimo partilhado entre `export.py` e `server.py` ou cobrir ambos com testes de paridade.
+
+#### 16. Lacunas de validação de schema e suposição de `classes_ == [0, 1]`
+- **Localização:** `trainer/train.py` (`load_prompts`, `predict_proba`), `trainer/export.py` (`head_data`)
+- **Problema:**
+  1. `train.py` aceita booleanos (`True`/`False`) em `label not in (0, 1)` e permite `text` vazio/só espaços.
+  2. `train.py` usa índice fixo `[:, 1]` em `predict_proba()` em vez de consultar `classes_.index(1)`.
+  3. `export.py` assume `classes_ == [0, 1]` ao ler `coef_[0]` e `intercept_[0]`.
+- **Recomendação:** Alinhar `load_prompts()` com a validação estrita de `retrain.sh`, indexar por `classes_.index(1)` em `train.py` e fazer `assert classes == [0, 1]` em `export.py`.
+
+#### 17. Crescimento ilimitado de estado local e logs em texto plano
+- **Localização:** `hook/clearance_hook.py` (`log_decision`, `mark_conversation_seen`)
+- **Problema:** `~/.local/state/clearance/decisions.jsonl` cresce indefinidamente com prompts em texto plano; marcadores em `clearance-seen/` nunca são limpos.
+- **Recomendação:** Adicionar rotação simples para `decisions.jsonl` (ex.: acima de 5–10 MiB) e limpeza periódica de marcadores antigos.
+
+#### 18. Ausência de testes automatizados e `plan.md` desatualizado
+- **Localização:** Raiz do projeto, `plan.md`
+- **Problema:** Não há suíte de testes unitários/integração para regexes do Stage 1, comportamento fail-open do hook ou protocolo do daemon; as Fases 1–4 em `plan.md` continuam com checkboxes `- [ ]` desmarcados.
+- **Recomendação:** Adicionar uma suíte leve em `unittest`/`pytest` cobrindo `hook/` e `daemon/` e atualizar os checkboxes de `plan.md`.
+
+---
+
+## Ordem Sugerida de Correção
+
+1. **Hook (`hook/clearance_hook.py`):** Corrigir `STAGE1_PATH_RE`, adicionar filtro de perguntas no Stage 1, mover `mark_conversation_seen()` para `triggered is True` e fechar `makefile()` com `with`.
+2. **Daemon (`daemon/server.py`):** Trocar loop síncrono por `ThreadPoolExecutor`, limitar tamanho de linha/prompt e fechar `makefile()` com `with`.
+3. **Dataset e Treino (`prompts.jsonl`, `trainer/train.py`):** Adicionar negativos de perguntas/comandos operacionais, deduplicação com deteção de conflito de labels e estratégia de holdout fixo.
+4. **Export e Deploy (`trainer/export.py`, `scripts/retrain.sh`):** Staging pré-paridade no `export.py`, swap atómico de diretório no `retrain.sh`, `export_metrics.json` estruturado e fallback de `XDG_RUNTIME_DIR`.
+5. **Higiene e Testes:** Criar testes automatizados para `hook/` e `daemon/` e atualizar `plan.md` e `README.md`.
