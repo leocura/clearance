@@ -6,6 +6,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${REPO_ROOT}"
 
 PROMPTS_PATH="${REPO_ROOT}/prompts.jsonl"
+EVAL_PATH=""
 BUILD_DIR="${REPO_ROOT}/trainer/.build"
 MODEL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/clearance/model"
 TRAIN_PYTHON="${REPO_ROOT}/.venv-train/bin/python"
@@ -16,12 +17,14 @@ usage() {
   cat <<'EOF'
 Usage: scripts/retrain.sh [OPTIONS]
 
-Validate prompts.jsonl, retrain the SetFit model, export INT8 ONNX to a staging
-directory, verify numerical parity, atomically swap into the live model dir,
-emit minimodel card metadata, and restart clearance.service.
+Validate prompts.jsonl, retrain the multi-axis models (lang, type, vague), export
+the 5-artifact bundle to a staging directory, verify numerical parity on all axes,
+atomically swap into the live model dir, emit minimodel card metadata, and restart
+clearance.service.
 
 Options:
   --prompts PATH       Path to labeled JSONL dataset (default: prompts.jsonl)
+  --eval PATH          Path to fixed holdout JSONL (default: eval.jsonl when present)
   --model-dir PATH     Live model bundle directory (default: ~/.local/share/clearance/model)
   --threshold FLOAT    Override decision threshold in head.json
   --skip-restart       Skip systemd service restart and socket smoke test
@@ -34,6 +37,11 @@ while [[ $# -gt 0 ]]; do
     --prompts)
       [[ $# -ge 2 ]] || { echo "Error: --prompts requires a value" >&2; exit 2; }
       PROMPTS_PATH="$2"
+      shift 2
+      ;;
+    --eval)
+      [[ $# -ge 2 ]] || { echo "Error: --eval requires a value" >&2; exit 2; }
+      EVAL_PATH="$2"
       shift 2
       ;;
     --model-dir)
@@ -72,50 +80,35 @@ if [[ ! -f "${PROMPTS_PATH}" ]]; then
   exit 1
 fi
 
+if [[ -z "${EVAL_PATH}" && "${PROMPTS_PATH}" == "${REPO_ROOT}/prompts.jsonl" && -f "${REPO_ROOT}/eval.jsonl" ]]; then
+  EVAL_PATH="${REPO_ROOT}/eval.jsonl"
+fi
+
+if [[ -n "${EVAL_PATH}" && ! -f "${EVAL_PATH}" ]]; then
+  echo "Error: eval file not found at ${EVAL_PATH}" >&2
+  exit 1
+fi
+
 echo "==> [1/5] Validating dataset: ${PROMPTS_PATH}"
 DATASET_STATS="$("${TRAIN_PYTHON}" - "${PROMPTS_PATH}" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-path = Path(sys.argv[1])
-total = 0
-pos = 0
-neg = 0
-seen_texts = {}
-duplicates = 0
+sys.path.insert(0, str(Path.cwd()))
+from clearance_common import (
+    VALID_LANGS,
+    VALID_TYPES,
+    load_prompt_records,
+    summarize_prompt_distribution,
+)
 
-with path.open("r", encoding="utf-8") as f:
-    for line_num, raw_line in enumerate(f, start=1):
-        line = raw_line.strip()
-        if not line:
-            raise ValueError(f"Line {line_num}: blank line is not allowed in prompts.jsonl")
-        try:
-            record = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"Line {line_num}: invalid JSON ({exc})") from exc
-        if not isinstance(record, dict):
-            raise ValueError(f"Line {line_num}: expected JSON object")
-        text = record.get("text")
-        label = record.get("label")
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError(f"Line {line_num}: 'text' must be a non-empty string")
-        if label not in (0, 1) or isinstance(label, bool):
-            raise ValueError(f"Line {line_num}: 'label' must be 0 or 1, got {label!r}")
-        total += 1
-        if label == 1:
-            pos += 1
-        else:
-            neg += 1
-        norm = " ".join(text.strip().split())
-        if norm in seen_texts:
-            if seen_texts[norm] != label:
-                raise ValueError(
-                    f"Line {line_num}: conflicting labels for duplicate prompt {norm!r} "
-                    f"({seen_texts[norm]} vs {label})"
-                )
-            duplicates += 1
-        seen_texts[norm] = label
+path = Path(sys.argv[1])
+records, duplicates = load_prompt_records(path, allow_blank=False)
+summary = summarize_prompt_distribution(records)
+total = summary["total"]
+pos = summary["by_label"].get(1, 0)
+neg = summary["by_label"].get(0, 0)
 
 if total < 20:
     raise ValueError(f"Dataset too small: {total} rows (minimum 20 required)")
@@ -127,21 +120,57 @@ if minority_ratio < 0.20:
         f"Severe class imbalance: pos={pos}, neg={neg} (minority ratio {minority_ratio:.2%} < 20%)"
     )
 
+missing_langs = [l for l in VALID_LANGS if summary["by_lang"].get(l, 0) == 0]
+missing_types = [t for t in VALID_TYPES if summary["by_type"].get(t, 0) == 0]
+if missing_langs:
+    raise ValueError(f"Missing required lang classes: {missing_langs}")
+if missing_types:
+    raise ValueError(f"Missing required type classes: {missing_types}")
+
 print(json.dumps({
     "total": total,
     "pos": pos,
     "neg": neg,
     "pos_ratio": round(pos / total, 4),
     "duplicates": duplicates,
-}))
+    "by_lang": summary["by_lang"],
+    "by_type": summary["by_type"],
+    "by_slice": summary["by_slice"],
+}, ensure_ascii=False))
 PY
 )"
 echo "Dataset OK: ${DATASET_STATS}"
 
-echo "==> [2/5] Training SetFit model"
-"${TRAIN_PYTHON}" "${REPO_ROOT}/trainer/train.py" \
-  --prompts "${PROMPTS_PATH}" \
+echo "==> [2/5] Training multi-axis models (lang, type, vague)"
+TRAIN_SOURCE="${PROMPTS_PATH}"
+if [[ "${PROMPTS_PATH}" == "${REPO_ROOT}/prompts.jsonl" && -f "${REPO_ROOT}/train.jsonl" && -n "${EVAL_PATH}" ]]; then
+  USE_FIXED_TRAIN="$("${TRAIN_PYTHON}" - "${PROMPTS_PATH}" "${REPO_ROOT}/train.jsonl" "${EVAL_PATH}" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from clearance_common import load_prompt_records
+
+def sigs(path: Path) -> set[tuple[str, int, str, str]]:
+    recs, _ = load_prompt_records(path, allow_blank=True)
+    return {(" ".join(str(r["text"]).split()), int(r["label"]), str(r["lang"]), str(r["type"])) for r in recs}
+
+print("1" if sigs(Path(sys.argv[1])) == (sigs(Path(sys.argv[2])) | sigs(Path(sys.argv[3]))) else "0")
+PY
+)"
+  if [[ "${USE_FIXED_TRAIN}" == "1" ]]; then
+    TRAIN_SOURCE="${REPO_ROOT}/train.jsonl"
+    echo "Using fixed split train.jsonl + eval.jsonl"
+  fi
+fi
+
+TRAIN_ARGS=(
+  --train "${TRAIN_SOURCE}"
   --out-dir "${BUILD_DIR}"
+)
+if [[ -n "${EVAL_PATH}" ]]; then
+  TRAIN_ARGS+=(--eval "${EVAL_PATH}")
+fi
+"${TRAIN_PYTHON}" "${REPO_ROOT}/trainer/train.py" "${TRAIN_ARGS[@]}"
 
 mkdir -p "$(dirname "${MODEL_DIR}")"
 STAGING_DIR="$(mktemp -d "${MODEL_DIR}.staging.XXXXXX")"
@@ -171,8 +200,8 @@ fi
 
 "${TRAIN_PYTHON}" "${REPO_ROOT}/trainer/export.py" "${EXPORT_ARGS[@]}"
 
-echo "==> [4/5] Parity passed; atomically swapping bundle directory into ${MODEL_DIR}"
-for fname in model_quantized.onnx tokenizer.json head.json; do
+echo "==> [4/5] Parity passed; atomically swapping 5-artifact bundle into ${MODEL_DIR}"
+for fname in model_quantized.onnx tokenizer.json head.json lang_head.json type_head.json; do
   if [[ ! -f "${STAGING_DIR}/${fname}" ]]; then
     echo "Error: expected staged artifact missing: ${STAGING_DIR}/${fname}" >&2
     exit 1
@@ -210,26 +239,89 @@ import time
 
 runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 sock_path = os.path.join(runtime_dir, "clearance.sock")
-deadline = time.monotonic() + 5.0
+
+smoke_cases = [
+    {
+        "slice": "eng/code",
+        "text": "build an admin panel for ops",
+        "expected_lang": "eng",
+        "expected_type": "code",
+        "expected_trigger": True,
+    },
+    {
+        "slice": "por/code",
+        "text": "cria um painel administrativo pra equipe de operacoes",
+        "expected_lang": "por",
+        "expected_type": "code",
+        "expected_trigger": True,
+    },
+    {
+        "slice": "por/doc",
+        "text": "lista todos os ônus reais ativos nessa matrícula em tabela markdown",
+        "expected_lang": "por",
+        "expected_type": "doc",
+        "expected_trigger": False,
+    },
+    {
+        "slice": "por/legal",
+        "text": "revisa esse contrato de prestação de serviços pra mim por favor",
+        "expected_lang": "por",
+        "expected_type": "legal",
+        "expected_trigger": True,
+    },
+]
+
+def query_once(text: str) -> dict:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(2.0)
+        s.connect(sock_path)
+        s.sendall((json.dumps({"text": text}) + "\n").encode("utf-8"))
+        with s.makefile("r", encoding="utf-8") as reader:
+            raw = reader.readline().strip()
+        return json.loads(raw)
+
+deadline = time.monotonic() + 10.0
 last_err = None
+first_resp = None
 while time.monotonic() < deadline:
     if os.path.exists(sock_path):
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                s.settimeout(2.0)
-                s.connect(sock_path)
-                s.sendall(b'{"text": "build an admin panel"}\n')
-                raw = s.recv(4096).decode("utf-8").strip()
-                data = json.loads(raw)
-                assert isinstance(data.get("prob"), (int, float))
-                assert isinstance(data.get("trigger"), bool)
-                assert isinstance(data.get("latency_ms"), (int, float))
-                print(json.dumps(data))
-                raise SystemExit(0)
+            first_resp = query_once(smoke_cases[0]["text"])
+            if "error" in first_resp:
+                raise RuntimeError(first_resp["error"])
+            break
         except Exception as exc:
             last_err = exc
     time.sleep(0.1)
-raise RuntimeError(f"Socket smoke test failed on {sock_path}: {last_err}")
+
+if first_resp is None:
+    raise RuntimeError(f"Socket smoke test failed on {sock_path} within 10s: {last_err}")
+
+results = []
+for idx, case in enumerate(smoke_cases):
+    data = first_resp if idx == 0 else query_once(case["text"])
+    assert "error" not in data, f"{case['slice']} returned error: {data}"
+    assert isinstance(data.get("prob"), (int, float)), f"{case['slice']} invalid prob: {data}"
+    assert isinstance(data.get("trigger"), bool), f"{case['slice']} invalid trigger: {data}"
+    assert isinstance(data.get("threshold"), (int, float)), f"{case['slice']} invalid threshold: {data}"
+    assert isinstance(data.get("lang_prob"), (int, float)), f"{case['slice']} invalid lang_prob: {data}"
+    assert isinstance(data.get("type_prob"), (int, float)), f"{case['slice']} invalid type_prob: {data}"
+    assert isinstance(data.get("latency_ms"), (int, float)), f"{case['slice']} invalid latency_ms: {data}"
+    assert data.get("lang") == case["expected_lang"], (
+        f"{case['slice']} expected lang={case['expected_lang']}, got {data.get('lang')}: {data}"
+    )
+    assert data.get("type") == case["expected_type"], (
+        f"{case['slice']} expected type={case['expected_type']}, got {data.get('type')}: {data}"
+    )
+    assert data.get("trigger") is case["expected_trigger"], (
+        f"{case['slice']} expected trigger={case['expected_trigger']}, got {data.get('trigger')}: {data}"
+    )
+    results.append({"slice": case["slice"], **data})
+
+print(json.dumps({
+    "cases": results,
+    "max_latency_ms": max(r["latency_ms"] for r in results),
+}, ensure_ascii=False))
 PY
 )"
   echo "Smoke test OK: ${SMOKE_JSON}"
@@ -259,7 +351,13 @@ eval_at_thresh = min(sweep, key=lambda r: abs(r["threshold"] - active_threshold)
 
 artifacts = {}
 total_bytes = 0
-for fname in ("model_quantized.onnx", "tokenizer.json", "head.json"):
+for fname in (
+    "model_quantized.onnx",
+    "tokenizer.json",
+    "head.json",
+    "lang_head.json",
+    "type_head.json",
+):
     size = (model_dir / fname).stat().st_size
     artifacts[fname] = {"bytes": size, "mib": round(size / (1024 * 1024), 3)}
     total_bytes += size
@@ -267,9 +365,11 @@ for fname in ("model_quantized.onnx", "tokenizer.json", "head.json"):
 card = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
     "backbone": head.get("backbone"),
+    "prefix": head.get("prefix", ""),
     "pooling": head.get("pooling"),
     "max_length": head.get("max_length"),
     "threshold": active_threshold,
+    "thresholds_by_type": head.get("thresholds_by_type", {}),
     "dataset": dataset_stats,
     "split": {
         "seed": train_metrics.get("seed"),
@@ -277,12 +377,16 @@ card = {
         "eval_size": train_metrics.get("eval_size"),
     },
     "eval_metrics_at_threshold": eval_at_thresh,
+    "lexical": train_metrics.get("lexical", {}),
     "parity": {
         "fp32_max_abs_diff": export_metrics.get("fp32_max_abs_diff"),
         "fp32_mean_abs_diff": export_metrics.get("fp32_mean_abs_diff"),
         "int8_max_abs_diff": export_metrics.get("int8_max_abs_diff"),
         "int8_mean_abs_diff": export_metrics.get("int8_mean_abs_diff"),
         "int8_threshold_flips": export_metrics.get("int8_threshold_flips"),
+        "int8_type_threshold_flips": export_metrics.get("int8_type_threshold_flips"),
+        "lang": export_metrics.get("lang", {}).get("parity"),
+        "type": export_metrics.get("type", {}).get("parity"),
     },
     "artifacts": {
         "dir": str(model_dir),

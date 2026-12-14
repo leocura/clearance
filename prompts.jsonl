@@ -1,136 +1,338 @@
-{"text": "add multi-tenant team permissions to the dashboard", "label": 1}
-{"text": "we need proper billing and plan upgrades for paying customers", "label": 1}
-{"text": "set up real-time notifications across the whole app", "label": 1}
-{"text": "build an admin panel so ops can manage accounts", "label": 1}
-{"text": "hook up enterprise sso and better onboarding so new signups stop dropping off halfway through setup", "label": 1}
-{"text": "revamp the global search experience so users can actually find records quickly across projects, comments, and uploaded files", "label": 1}
-{"text": "support custom white-label theming so agency clients can match the portal to their own brand without bugging engineering", "label": 1}
-{"text": "redesign the analytics workspace with customizable widgets and exportable reports that managers can share with stakeholders", "label": 1}
-{"text": "customers keep complaining our intake forms feel clunky on mobile and lose their progress when they switch tabs, so we need a smoother multi-step flow that handles complex conditional questions and saves drafts reliably", "label": 1}
-{"text": "enterprise prospects are blocking deals during security reviews because we lack proper audit trails, session controls, and granular workspace governance, so help me get the app ready for our first big compliance audit next quarter", "label": 1}
-{"text": "close the account dropdown when pressing escape or clicking outside", "label": 0}
-{"text": "add a copy-to-clipboard button next to each api key", "label": 0}
-{"text": "truncate long workspace names in the sidebar with an ellipsis", "label": 0}
-{"text": "persist the dark mode toggle selection in local storage", "label": 0}
-{"text": "show a password checklist under the signup password field verifying 8 chars minimum, one uppercase letter, one number, and one symbol", "label": 0}
-{"text": "debounce the header search input by 300ms and clear the query when clicking the x icon inside the field", "label": 0}
-{"text": "format every invoice amount in the billing history table with two decimal places and sort rows by date descending by default", "label": 0}
-{"text": "make the dashboard sidebar collapse to icon-only mode below 1024px with tooltips showing each nav item label on hover", "label": 0}
-{"text": "when a user clicks delete on a webhook endpoint, open a confirmation modal requiring them to type the endpoint name before enabling the delete button, then remove the row and show a success toast", "label": 0}
-{"text": "update the notifications popover so clicking mark all as read sends the bulk read request, zeroes the unread badge count optimistically, and rolls back with an error banner if the call fails", "label": 0}
-{"text": "Sync our customer data with the CRM.", "label": 1}
-{"text": "Add webhooks for order updates.", "label": 1}
-{"text": "Cache product listings better.", "label": 1}
-{"text": "Set up rate limiting for the API.", "label": 1}
-{"text": "We need background jobs to retry failed payment notifications without duplicating charges when the provider is flaky.", "label": 1}
-{"text": "Make the partner sync service handle conflicts and deletions properly so support stops fixing mismatched records by hand.", "label": 1}
-{"text": "Add permissions around report exports so managers only see their team's data and auditors get read-only access.", "label": 1}
-{"text": "Migrate our billing database to a new schema with zero downtime and make sure old clients keep working during rollout.", "label": 1}
-{"text": "Our support team keeps seeing duplicate customer records after the nightly sync, and finance says invoice totals drift when the third-party provider times out, so we need this integration made reliable without slowing down the admin dashboard.", "label": 1}
-{"text": "The marketplace webhook backlog has grown because retries and out-of-order events leave sellers with stale inventory, and we need a dependable processing approach that keeps permissions and audit trails intact as volume grows.", "label": 1}
-{"text": "Return 429 with Retry-After 60 when login rate limit trips.", "label": 0}
-{"text": "Switch SQLite connection to WAL mode.", "label": 0}
-{"text": "Reject webhook payloads missing the signature header with 401.", "label": 0}
-{"text": "Cache GET product responses for 30 seconds keyed by product id.", "label": 0}
-{"text": "Add a background job that deletes expired sessions every hour and logs the number removed.", "label": 0}
-{"text": "Make the CSV export endpoint stream rows and return a 400 when the date range is reversed.", "label": 0}
-{"text": "Create a migration that adds a nullable last_login_at timestamp and backfills it from created_at.", "label": 0}
-{"text": "Build a sync worker that processes Stripe events in order and acknowledges only after the local write commits.", "label": 0}
-{"text": "When the inventory webhook arrives, verify the HMAC signature, upsert the product by SKU, ignore events older than the stored updated_at, and return 204; on signature failure return 401.", "label": 0}
-{"text": "Implement a token bucket rate limiter for the public API with 100 requests per minute per API key, return 429 with Retry-After on excess, and expose a Prometheus counter for rejected requests.", "label": 0}
-{"text": "I need a script to pull data from a bunch of vendor portals and keep everything in one place.", "label": 1}
-{"text": "Can we automate collecting these monthly reports and combining them somehow?", "label": 1}
-{"text": "The PDF invoices are piling up, need something to extract the useful fields and organize them.", "label": 1}
-{"text": "Our team keeps manually checking several dashboards every morning. Can we automate that and send out a summary?", "label": 1}
-{"text": "Need a CSV cleanup utility for some exports from different systems, they never seem to agree on anything.", "label": 1}
-{"text": "I want to scrape product info from a few competitor sites and keep a local dataset updated.", "label": 1}
-{"text": "Could you put together a browser workflow that logs into our internal portal, downloads the latest documents, and sorts them for the team?", "label": 1}
-{"text": "We have spreadsheets arriving from different departments every week. I'd like a script that consolidates them, removes duplicates, and produces something useful for management.", "label": 1}
-{"text": "Every Friday I open several websites, export tables, compare them against last week's results, and manually prepare a report for the operations team. This takes hours and I'd love to automate the whole thing.", "label": 1}
-{"text": "Our finance team downloads dozens of PDF statements, checks account details, copies transaction information into spreadsheets, and flags anything unusual. Can we automate this tedious process without changing how the team reviews the results?", "label": 1}
-{"text": "Add a dry-run flag for planned file deletions.", "label": 0}
-{"text": "Strip UTF-8 BOMs before parsing CSV headers.", "label": 0}
-{"text": "Sort JSON records alphabetically by their email field.", "label": 0}
-{"text": "Print the current working directory when the CLI starts.", "label": 0}
-{"text": "Convert every XLSX worksheet into a separate UTF-8 CSV, preserving its worksheet name as the output identifier.", "label": 0}
-{"text": "Add pagination support to the scraper, following each next-page link until no further results are available.", "label": 0}
-{"text": "Retry failed HTTP GET requests three times with a two-second delay between attempts, then log the final URL and status code.", "label": 0}
-{"text": "Generate a daily HTML report showing the total number of processed records, rejected rows, and processing duration from each completed pipeline run.", "label": 0}
-{"text": "Update the browser automation to wait for the download event, save the downloaded PDF, and verify that the resulting document is non-empty before continuing.", "label": 0}
-{"text": "Add a CSV validation mode that rejects rows with missing values in the required email column and prints their original row numbers.", "label": 0}
-{"text": "I want a little emulator for old handheld games", "label": 1}
-{"text": "Need a local daemon that syncs my clipboard between machines", "label": 1}
-{"text": "Make a tool that lets me scrub through video frame by frame", "label": 1}
-{"text": "Write a local server that streams my phone's accelerometer to my desktop", "label": 1}
-{"text": "I need some kind of overlay that shows my keystrokes on screen while I'm recording tutorials, nothing fancy but it should feel snappy.", "label": 1}
-{"text": "Create a tiny 2D physics sandbox where you can drop shapes and watch them collide, preferably something I can extend later.", "label": 1}
-{"text": "Our team wants a bridge between the game engine and the external controller hardware so inputs get picked up reliably.", "label": 1}
-{"text": "Set up a desktop app that records my screen and microphone together and saves clips I can trim afterward.", "label": 1}
-{"text": "I want a music visualizer with that old Winamp Milkdrop feel, smooth morphing patterns that kick on bass hits and drift on quiet parts, something I can leave running in the background all day.", "label": 1}
-{"text": "Something like Factorio's satisfying belt-and-machine rhythm but way smaller, a prototype where tiny automated pieces move around and interact, and I can poke at it live while it runs.", "label": 1}
-{"text": "Log every received IPC message in the Rust daemon at debug level.", "label": 0}
-{"text": "Cap the SDL2 render loop at 60 FPS using vsync.", "label": 0}
-{"text": "Replace the busy-wait in the audio thread with a condition variable.", "label": 0}
-{"text": "Fix the off-by-one in the ring buffer's wraparound when it's full.", "label": 0}
-{"text": "Persist the Win32 tray app's last window position to a JSON config and restore it on startup, centering if off-screen.", "label": 0}
-{"text": "In the Python emulator, implement the 6502 ADC instruction with correct carry and overflow flags, including decimal mode behavior.", "label": 0}
-{"text": "Switch the OpenGL renderer from immediate mode to a single VBO with indexed draws for the terrain mesh, keeping the same camera uniforms.", "label": 0}
-{"text": "Add a Unix domain socket listener to the C++ daemon that accepts newline-delimited JSON commands and replies with an ok or error object.", "label": 0}
-{"text": "In the Qt desktop app, debounce the file watcher so rapid save events within 200 milliseconds trigger a single reload, and show a status bar message once the reload finishes successfully.", "label": 0}
-{"text": "Rewrite the Go audio mixer so each source gets its own goroutine feeding a lock-free ring buffer, with the mixer goroutine summing 48 kHz float samples in 256-frame blocks and soft-clipping the output to avoid overflow.", "label": 0}
-{"text": "scrape competitor pricing daily and alert me on changes", "label": 1}
-{"text": "write a script to clean up our messy customer spreadsheets", "label": 1}
-{"text": "automate downloading our monthly vendor invoices from their portals", "label": 1}
-{"text": "need a cli tool to sync postgres tables to google sheets", "label": 1}
-{"text": "build a batch extractor that pulls line items out of scanned shipping receipts and loads them into our warehouse", "label": 1}
-{"text": "set up a scheduled job to archive old s3 objects and generate a weekly storage savings report for ops", "label": 1}
-{"text": "can we automate filling out state compliance forms in headless chrome using data exported from our internal billing tool", "label": 1}
-{"text": "merge incoming partner csv drops from sftp and flag anything suspicious before finance imports them into accounting", "label": 1}
-{"text": "every monday I spend two hours opening dozens of broker pdf statements, copying fee breakdowns and trade dates into a master workbook, and hunting down duplicates across revised filings, so automate that whole pipeline for me", "label": 1}
-{"text": "our support leads manually click through three legacy crm dashboards nightly, export ticket escalations, reconcile mismatched agent names, and paste summaries into slack, so wire up an automated workflow to replace that grind", "label": 1}
-{"text": "strip trailing whitespace from every string cell before writing parquet output", "label": 0}
-{"text": "add a quiet flag that suppresses stdout progress bar output", "label": 0}
-{"text": "exit with code two when required environment variables are missing", "label": 0}
-{"text": "convert parsed unix millisecond timestamps to utc iso strings", "label": 0}
-{"text": "update the playwright crawler to block image, font, and stylesheet requests so page loads finish faster without changing extracted text", "label": 0}
-{"text": "change the excel exporter to append a new worksheet tab named with the current utc iso date instead of overwriting sheet one", "label": 0}
-{"text": "deduplicate incoming ndjson log lines by keeping the first record seen for each unique request id within the same batch", "label": 0}
-{"text": "configure the cron wrapper to acquire an exclusive flock lock and exit zero immediately if another instance is already running", "label": 0}
-{"text": "modify the pdf table parser to skip pages with appendix in the header case insensitively, coerce blank numeric cells to zero instead of null, and emit malformed rows to stderr as json lines", "label": 0}
-{"text": "make the github release fetcher paginate via link headers, cap concurrency at four workers, honor retry after delays on 429 responses, and print tag names to stdout sorted newest first", "label": 0}
-{"text": "Our deploys are flaky, can you make them more reliable?", "label": 1}
-{"text": "Clean up the architecture of this repo, it's a mess.", "label": 1}
-{"text": "Speed up the app, it feels slow.", "label": 1}
-{"text": "Harden security before we go live.", "label": 1}
-{"text": "We need to migrate our infrastructure to the cloud soon, so figure out the best approach and get it started.", "label": 1}
-{"text": "Can you improve our test coverage and make the test suite more trustworthy before the next release?", "label": 1}
-{"text": "Upgrade all our outdated dependencies and get everything onto current versions without breaking things too badly.", "label": 1}
-{"text": "Add proper logging and monitoring to the backend so we can see what's going on in production.", "label": 1}
-{"text": "Our CI pipeline takes forever and the builds are honestly painful, half the team just avoids pushing small changes now. Can you dig in and fix whatever is making it so slow and annoying?", "label": 1}
-{"text": "The codebase has turned into spaghetti over the last two years and every release feels like a gamble, with nobody wanting to touch the old modules. Please refactor it into something sane and maintainable.", "label": 1}
-{"text": "Put a 30-second timeout on every outgoing HTTP call.", "label": 0}
-{"text": "Enable gzip compression for JSON responses in the Express server.", "label": 0}
-{"text": "Turn on Dependabot weekly updates for the npm ecosystem.", "label": 0}
-{"text": "Expose a Prometheus counter for failed login attempts.", "label": 0}
-{"text": "Convert the Python service's Dockerfile to a multi-stage build so the final image contains only the runtime dependencies and the application code.", "label": 0}
-{"text": "Replace the N+1 query in the order listing endpoint with a single joined query and add a test asserting the query count.", "label": 0}
-{"text": "Rate limit the public login route to 100 requests per minute per IP, using the existing Redis instance.", "label": 0}
-{"text": "Extract the duplicated date-parsing logic from the three report generators into one shared utility and cover it with unit tests.", "label": 0}
-{"text": "Switch the Flask app's logging to JSON output including request ID, timestamp, and level fields, ensure passwords and auth tokens are redacted, and keep the existing log level environment variable working.", "label": 0}
-{"text": "Set up a GitHub Actions workflow that runs the unit tests on Node 18 and 20 for pull requests to main, fails if coverage drops below 80 percent, and uploads the coverage report as an artifact.", "label": 0}
-{"text": "How does authentication work in this codebase?", "label": 0}
-{"text": "Why did this test fail?", "label": 0}
-{"text": "Explain how the ONNX export parity check works.", "label": 0}
-{"text": "Review the diff and check for edge cases.", "label": 0}
-{"text": "What does the daemon do when a client times out?", "label": 0}
-{"text": "Run the unit tests and show me any failures.", "label": 0}
-{"text": "Where is the decision threshold configured?", "label": 0}
-{"text": "Summarize the changes in the latest commit.", "label": 0}
-{"text": "Check git status and list any untracked files.", "label": 0}
-{"text": "Why is the hook returning an empty JSON object here?", "label": 0}
-{"text": "List all environment variables read by the server.", "label": 0}
-{"text": "Compare the FP32 and INT8 parity thresholds.", "label": 0}
-{"text": "Audit the error handling in the socket client.", "label": 0}
-{"text": "Show me the systemd unit configuration for this service.", "label": 0}
-{"text": "Does the tokenizer truncate inputs longer than 512 tokens?", "label": 0}
-{"text": "Inspect the logs for recent inference errors.", "label": 0}
+{"text": "add multi-tenant team permissions to the dashboard", "label": 1, "lang": "eng", "type": "code"}
+{"text": "we need proper billing and plan upgrades for paying customers", "label": 1, "lang": "eng", "type": "code"}
+{"text": "set up real-time notifications across the whole app", "label": 1, "lang": "eng", "type": "code"}
+{"text": "build an admin panel so ops can manage accounts", "label": 1, "lang": "eng", "type": "code"}
+{"text": "hook up enterprise sso and better onboarding so new signups stop dropping off halfway through setup", "label": 1, "lang": "eng", "type": "code"}
+{"text": "revamp the global search experience so users can actually find records quickly across projects, comments, and uploaded files", "label": 1, "lang": "eng", "type": "code"}
+{"text": "support custom white-label theming so agency clients can match the portal to their own brand without bugging engineering", "label": 1, "lang": "eng", "type": "code"}
+{"text": "redesign the analytics workspace with customizable widgets and exportable reports that managers can share with stakeholders", "label": 1, "lang": "eng", "type": "code"}
+{"text": "customers keep complaining our intake forms feel clunky on mobile and lose their progress when they switch tabs, so we need a smoother multi-step flow that handles complex conditional questions and saves drafts reliably", "label": 1, "lang": "eng", "type": "code"}
+{"text": "enterprise prospects are blocking deals during security reviews because we lack proper audit trails, session controls, and granular workspace governance, so help me get the app ready for our first big compliance audit next quarter", "label": 1, "lang": "eng", "type": "code"}
+{"text": "close the account dropdown when pressing escape or clicking outside", "label": 0, "lang": "eng", "type": "code"}
+{"text": "add a copy-to-clipboard button next to each api key", "label": 0, "lang": "eng", "type": "code"}
+{"text": "truncate long workspace names in the sidebar with an ellipsis", "label": 0, "lang": "eng", "type": "code"}
+{"text": "persist the dark mode toggle selection in local storage", "label": 0, "lang": "eng", "type": "code"}
+{"text": "show a password checklist under the signup password field verifying 8 chars minimum, one uppercase letter, one number, and one symbol", "label": 0, "lang": "eng", "type": "code"}
+{"text": "debounce the header search input by 300ms and clear the query when clicking the x icon inside the field", "label": 0, "lang": "eng", "type": "code"}
+{"text": "format every invoice amount in the billing history table with two decimal places and sort rows by date descending by default", "label": 0, "lang": "eng", "type": "code"}
+{"text": "make the dashboard sidebar collapse to icon-only mode below 1024px with tooltips showing each nav item label on hover", "label": 0, "lang": "eng", "type": "code"}
+{"text": "when a user clicks delete on a webhook endpoint, open a confirmation modal requiring them to type the endpoint name before enabling the delete button, then remove the row and show a success toast", "label": 0, "lang": "eng", "type": "code"}
+{"text": "update the notifications popover so clicking mark all as read sends the bulk read request, zeroes the unread badge count optimistically, and rolls back with an error banner if the call fails", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Sync our customer data with the CRM.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Add webhooks for order updates.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Cache product listings better.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Set up rate limiting for the API.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "We need background jobs to retry failed payment notifications without duplicating charges when the provider is flaky.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Make the partner sync service handle conflicts and deletions properly so support stops fixing mismatched records by hand.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Add permissions around report exports so managers only see their team's data and auditors get read-only access.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Migrate our billing database to a new schema with zero downtime and make sure old clients keep working during rollout.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Our support team keeps seeing duplicate customer records after the nightly sync, and finance says invoice totals drift when the third-party provider times out, so we need this integration made reliable without slowing down the admin dashboard.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "The marketplace webhook backlog has grown because retries and out-of-order events leave sellers with stale inventory, and we need a dependable processing approach that keeps permissions and audit trails intact as volume grows.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Return 429 with Retry-After 60 when login rate limit trips.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Switch SQLite connection to WAL mode.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Reject webhook payloads missing the signature header with 401.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Cache GET product responses for 30 seconds keyed by product id.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Add a background job that deletes expired sessions every hour and logs the number removed.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Make the CSV export endpoint stream rows and return a 400 when the date range is reversed.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Create a migration that adds a nullable last_login_at timestamp and backfills it from created_at.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Build a sync worker that processes Stripe events in order and acknowledges only after the local write commits.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "When the inventory webhook arrives, verify the HMAC signature, upsert the product by SKU, ignore events older than the stored updated_at, and return 204; on signature failure return 401.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Implement a token bucket rate limiter for the public API with 100 requests per minute per API key, return 429 with Retry-After on excess, and expose a Prometheus counter for rejected requests.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "I need a script to pull data from a bunch of vendor portals and keep everything in one place.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Can we automate collecting these monthly reports and combining them somehow?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "The PDF invoices are piling up, need something to extract the useful fields and organize them.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Our team keeps manually checking several dashboards every morning. Can we automate that and send out a summary?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Need a CSV cleanup utility for some exports from different systems, they never seem to agree on anything.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "I want to scrape product info from a few competitor sites and keep a local dataset updated.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Could you put together a browser workflow that logs into our internal portal, downloads the latest documents, and sorts them for the team?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "We have spreadsheets arriving from different departments every week. I'd like a script that consolidates them, removes duplicates, and produces something useful for management.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Every Friday I open several websites, export tables, compare them against last week's results, and manually prepare a report for the operations team. This takes hours and I'd love to automate the whole thing.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Our finance team downloads dozens of PDF statements, checks account details, copies transaction information into spreadsheets, and flags anything unusual. Can we automate this tedious process without changing how the team reviews the results?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Add a dry-run flag for planned file deletions.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Strip UTF-8 BOMs before parsing CSV headers.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Sort JSON records alphabetically by their email field.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Print the current working directory when the CLI starts.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Convert every XLSX worksheet into a separate UTF-8 CSV, preserving its worksheet name as the output identifier.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Add pagination support to the scraper, following each next-page link until no further results are available.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Retry failed HTTP GET requests three times with a two-second delay between attempts, then log the final URL and status code.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Generate a daily HTML report showing the total number of processed records, rejected rows, and processing duration from each completed pipeline run.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Update the browser automation to wait for the download event, save the downloaded PDF, and verify that the resulting document is non-empty before continuing.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Add a CSV validation mode that rejects rows with missing values in the required email column and prints their original row numbers.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "I want a little emulator for old handheld games", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Need a local daemon that syncs my clipboard between machines", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Make a tool that lets me scrub through video frame by frame", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Write a local server that streams my phone's accelerometer to my desktop", "label": 1, "lang": "eng", "type": "code"}
+{"text": "I need some kind of overlay that shows my keystrokes on screen while I'm recording tutorials, nothing fancy but it should feel snappy.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Create a tiny 2D physics sandbox where you can drop shapes and watch them collide, preferably something I can extend later.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Our team wants a bridge between the game engine and the external controller hardware so inputs get picked up reliably.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Set up a desktop app that records my screen and microphone together and saves clips I can trim afterward.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "I want a music visualizer with that old Winamp Milkdrop feel, smooth morphing patterns that kick on bass hits and drift on quiet parts, something I can leave running in the background all day.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Something like Factorio's satisfying belt-and-machine rhythm but way smaller, a prototype where tiny automated pieces move around and interact, and I can poke at it live while it runs.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Log every received IPC message in the Rust daemon at debug level.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Cap the SDL2 render loop at 60 FPS using vsync.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Replace the busy-wait in the audio thread with a condition variable.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Fix the off-by-one in the ring buffer's wraparound when it's full.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Persist the Win32 tray app's last window position to a JSON config and restore it on startup, centering if off-screen.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "In the Python emulator, implement the 6502 ADC instruction with correct carry and overflow flags, including decimal mode behavior.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Switch the OpenGL renderer from immediate mode to a single VBO with indexed draws for the terrain mesh, keeping the same camera uniforms.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Add a Unix domain socket listener to the C++ daemon that accepts newline-delimited JSON commands and replies with an ok or error object.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "In the Qt desktop app, debounce the file watcher so rapid save events within 200 milliseconds trigger a single reload, and show a status bar message once the reload finishes successfully.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Rewrite the Go audio mixer so each source gets its own goroutine feeding a lock-free ring buffer, with the mixer goroutine summing 48 kHz float samples in 256-frame blocks and soft-clipping the output to avoid overflow.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "scrape competitor pricing daily and alert me on changes", "label": 1, "lang": "eng", "type": "code"}
+{"text": "write a script to clean up our messy customer spreadsheets", "label": 1, "lang": "eng", "type": "code"}
+{"text": "automate downloading our monthly vendor invoices from their portals", "label": 1, "lang": "eng", "type": "code"}
+{"text": "need a cli tool to sync postgres tables to google sheets", "label": 1, "lang": "eng", "type": "code"}
+{"text": "build a batch extractor that pulls line items out of scanned shipping receipts and loads them into our warehouse", "label": 1, "lang": "eng", "type": "code"}
+{"text": "set up a scheduled job to archive old s3 objects and generate a weekly storage savings report for ops", "label": 1, "lang": "eng", "type": "code"}
+{"text": "can we automate filling out state compliance forms in headless chrome using data exported from our internal billing tool", "label": 1, "lang": "eng", "type": "code"}
+{"text": "merge incoming partner csv drops from sftp and flag anything suspicious before finance imports them into accounting", "label": 1, "lang": "eng", "type": "code"}
+{"text": "every monday I spend two hours opening dozens of broker pdf statements, copying fee breakdowns and trade dates into a master workbook, and hunting down duplicates across revised filings, so automate that whole pipeline for me", "label": 1, "lang": "eng", "type": "code"}
+{"text": "our support leads manually click through three legacy crm dashboards nightly, export ticket escalations, reconcile mismatched agent names, and paste summaries into slack, so wire up an automated workflow to replace that grind", "label": 1, "lang": "eng", "type": "code"}
+{"text": "strip trailing whitespace from every string cell before writing parquet output", "label": 0, "lang": "eng", "type": "code"}
+{"text": "add a quiet flag that suppresses stdout progress bar output", "label": 0, "lang": "eng", "type": "code"}
+{"text": "exit with code two when required environment variables are missing", "label": 0, "lang": "eng", "type": "code"}
+{"text": "convert parsed unix millisecond timestamps to utc iso strings", "label": 0, "lang": "eng", "type": "code"}
+{"text": "update the playwright crawler to block image, font, and stylesheet requests so page loads finish faster without changing extracted text", "label": 0, "lang": "eng", "type": "code"}
+{"text": "change the excel exporter to append a new worksheet tab named with the current utc iso date instead of overwriting sheet one", "label": 0, "lang": "eng", "type": "code"}
+{"text": "deduplicate incoming ndjson log lines by keeping the first record seen for each unique request id within the same batch", "label": 0, "lang": "eng", "type": "code"}
+{"text": "configure the cron wrapper to acquire an exclusive flock lock and exit zero immediately if another instance is already running", "label": 0, "lang": "eng", "type": "code"}
+{"text": "modify the pdf table parser to skip pages with appendix in the header case insensitively, coerce blank numeric cells to zero instead of null, and emit malformed rows to stderr as json lines", "label": 0, "lang": "eng", "type": "code"}
+{"text": "make the github release fetcher paginate via link headers, cap concurrency at four workers, honor retry after delays on 429 responses, and print tag names to stdout sorted newest first", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Our deploys are flaky, can you make them more reliable?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Clean up the architecture of this repo, it's a mess.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Speed up the app, it feels slow.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Harden security before we go live.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "We need to migrate our infrastructure to the cloud soon, so figure out the best approach and get it started.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Can you improve our test coverage and make the test suite more trustworthy before the next release?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Upgrade all our outdated dependencies and get everything onto current versions without breaking things too badly.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Add proper logging and monitoring to the backend so we can see what's going on in production.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Our CI pipeline takes forever and the builds are honestly painful, half the team just avoids pushing small changes now. Can you dig in and fix whatever is making it so slow and annoying?", "label": 1, "lang": "eng", "type": "code"}
+{"text": "The codebase has turned into spaghetti over the last two years and every release feels like a gamble, with nobody wanting to touch the old modules. Please refactor it into something sane and maintainable.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Put a 30-second timeout on every outgoing HTTP call.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Enable gzip compression for JSON responses in the Express server.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Turn on Dependabot weekly updates for the npm ecosystem.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Expose a Prometheus counter for failed login attempts.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Convert the Python service's Dockerfile to a multi-stage build so the final image contains only the runtime dependencies and the application code.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Replace the N+1 query in the order listing endpoint with a single joined query and add a test asserting the query count.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Rate limit the public login route to 100 requests per minute per IP, using the existing Redis instance.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Extract the duplicated date-parsing logic from the three report generators into one shared utility and cover it with unit tests.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Switch the Flask app's logging to JSON output including request ID, timestamp, and level fields, ensure passwords and auth tokens are redacted, and keep the existing log level environment variable working.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Set up a GitHub Actions workflow that runs the unit tests on Node 18 and 20 for pull requests to main, fails if coverage drops below 80 percent, and uploads the coverage report as an artifact.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "dá uma olhada nessa matrícula anexa e vê se tem algum problema", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Preciso analisar o contrato social da empresa que subi na pasta.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "resume pra mim essa escritura pública e me diz o que importa", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Consegue revisar as certidões e procurações da pasta de due diligence?", "label": 1, "lang": "por", "type": "doc"}
+{"text": "subi uns pdfs de alterações contratuais e atas antigas aqui na pasta, preciso organizar isso tudo pra gente entender como tá a empresa hoje", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Recebi a matrícula do imóvel e o relatório cadastral do vendedor em anexo; preciso preparar um parecer antes de seguirmos com a proposta de compra.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "o cliente mandou uma pilha de documentos societários e bancários no diretório do projeto e pediu pra eu checar se tá tudo certo pra aprovação de crédito", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Quero montar uma automação para ler as escrituras e certidões de ônus que chegam do cartório e já deixar pronto para o pessoal do jurídico.", "label": 1, "lang": "por", "type": "code"}
+{"text": "cara, o cartório atrasou um monte e só agora liberou os pdfs das matrículas daquela fazenda que o grupo tá negociando faz meses, tá tudo escaneado meio torto e cheio de averbação antiga, preciso dar um retorno rápido pros sócios ainda hoje porque a reunião do comitê é amanhã cedo", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Estamos no meio de uma operação de M&A super corrida e o time contábil jogou na pasta compartilhada vários contratos sociais, procurações e certidões negativas sem padrão nenhum de nomenclatura. A diretoria está cobrando visibilidade sobre os riscos societários do grupo antes de assinarmos o memorando de entendimentos.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "lista todos os ônus reais ativos nessa matrícula em tabela markdown", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Extraia o QSA atual do contrato social anexo em formato JSON.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "ordena cronologicamente as alterações contratuais da pasta mostrando número e data", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Liste outorgantes, outorgados e prazo de validade da procuração em anexo.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "extrai da matrícula anexa a cadeia dominial completa em linha do tempo com número do registro, data, transmitente, adquirente e valor da transação", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Gere um CSV a partir dos relatórios cadastrais da pasta com as colunas razao_social, cnpj, situacao_cadastral, data_emissao e pendencias_fiscais.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "compara a escritura pública anexa com a matrícula do imóvel e aponta numa tabela só as divergências de área total, confrontações e cpf dos vendedores", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Verifique nas atas societárias em anexo todas as eleições de diretoria e retorne um JSON com cargo, nome completo, CPF, data da posse e fim do mandato.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "lê todos os pdfs da pasta de alterações contratuais dessa limitada, identifica se existe alguma lacuna na numeração sequencial dos atos e gera um json consolidando capital social vigente, sócios com percentual exato de quotas, administradores e regra de assinatura isolada ou conjunta", "label": 0, "lang": "por", "type": "doc"}
+{"text": "A partir da certidão de matrícula e da escritura de compra e venda anexas, monte uma tabela comparativa listando número da matrícula, cartório, área construída, proprietários atuais, hipotecas ou penhoras não baixadas e se há cláusula de inalienabilidade, marcando explicitamente qualquer campo ausente como não informado.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "revisa esse contrato de prestação de serviços pra mim por favor", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Preciso de uma notificação extrajudicial sobre esse termo de confissão de dívida.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "analisa o dossiê da empresa e vê se tem risco patrimonial", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Monta um parecer consultivo sobre a cláusula de multa desse contrato.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Recebemos essa minuta de contrato de fornecimento de um novo parceiro e preciso de uma análise jurídica antes da diretoria assinar na sexta.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "dá uma olhada nesse relatório de compliance de terceiros e me diz o que a gente faz com os apontamentos desse fornecedor", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Quero estruturar uma garantia real ou fidejussória para proteger essa operação de crédito com base no balanço e no contrato social anexos.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "temos indícios de grupo econômico entre essas três empresas do dossiê societário, preciso saber como usar isso na cobrança do crédito", "label": 1, "lang": "por", "type": "legal"}
+{"text": "O comercial fechou um combinado verbal com um distribuidor do Sul, mas o relacionamento azedou por atrasos na entrega e divergência de faturamento. O financeiro cobra uma solução ainda esta semana e mandou o contrato de distribuição atual para darmos um encaminhamento jurídico.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "estamos quase fechando parceria com uma transportadora de Minas, mas na pesquisa prévia surgiram duas empresas dos mesmos sócios com execuções fiscais e troca recente de administradores. o CEO leva o tema ao conselho amanhã cedo e pediu pra preparar algo usando esse dossiê patrimonial", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Altere o reajuste desse contrato de locação de IGP-M para IPCA.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "ajuste o prazo de aviso prévio desse contrato para 30 dias", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Verifique se a cláusula de foro desse termo de confissão indica Curitiba.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "liste todos os CNPJs e sócios citados nesse dossiê de compliance", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Atuando pela contratante, reescreva a cláusula 8 desse contrato de serviços limitando a multa rescisória a 10% do saldo remanescente e entregue apenas a nova redação.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "extraia em tabela desse dossiê patrimonial todos os imóveis com ônus reais, trazendo matrícula, cartório, gravame averbado e proprietário atual", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Pelo credor, redija uma notificação extrajudicial baseada nesse termo de confissão cobrando as parcelas vencidas de março e abril em 5 dias úteis, sob pena de execução.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "revise esse termo de confidencialidade pela parte receptora e liste em tópicos apenas as cláusulas com prazo perpétuo, multa sem teto ou não concorrência para exclusão", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Representando a compradora na diligência de terceiros, cruze esse dossiê societário com os contratos sociais anexos para mapear indícios de grupo econômico por identidade de sócios, sede compartilhada ou administração comum. Entregue uma matriz comparativa com a empresa, o indício encontrado, a fonte documental e o grau de evidência.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "atuando pela locatária, revise as cláusulas de garantia, benfeitorias e rescisão antecipada dessa minuta de locação comercial exigindo seguro-fiança no lugar de fiador, indenização por benfeitorias necessárias e multa proporcional ao tempo restante. devolva um quadro com cláusula atual, redação sugerida e justificativa objetiva em até duas linhas", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Dá uma olhada nos autos anexos e prepara a manifestação adequada pro caso.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Analisa o PDF do processo do PJe e me diz como agir.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Preciso recorrer dessa sentença anexa, monta a peça pra mim.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Resume as movimentações da execução no eproc e sugere os próximos passos.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Subi a íntegra dessa execução de título extrajudicial exportada do Projudi. Dá uma revisada geral nas penhoras e prepara a melhor estratégia para a gente destravar o processo.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "A parte contrária juntou impugnação ao cumprimento de sentença nos autos anexos do e-SAJ. Analisa os argumentos deles e já redige uma resposta bem fundamentada para protocolar.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Estou com esse agravo de instrumento e a decisão agravada em anexo. Quero entender os riscos do caso e preparar uma atuação completa no tribunal.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Baixei o PDF completo dessa ação monitória do PJe porque houve intimação recente. Vê o que está pendente e elabora a petição necessária para defender nosso cliente.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Esse processo empresarial aqui está uma bagunça desde 2021, com várias decisões interlocutórias, embargos de terceiros e tentativas frustradas de bloqueio no PDF dos autos. Quero que você examine toda a situação processual e monte a melhor linha de atuação e as peças cabíveis para resolver o problema.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Anexei a cópia integral dos autos do e-SAJ envolvendo uma cobrança contratual que já passou por contestação, réplica e saneamento, além de um recurso pendente no tribunal. Faz uma análise aprofundada do feito e prepara a manifestação mais adequada para protegermos os interesses da empresa.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Liste todas as decisões judiciais nos autos anexos com data e folha.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Verifique no PDF do processo se houve citação válida da corré Alpha Ltda.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Extraia da sentença anexa a data de publicação e o prazo de apelação.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Informe o valor atualizado do débito na planilha de fls. 142-145 dos autos.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Com base nos autos anexos do Projudi, monte uma tabela cronológica das tentativas de bloqueio via Sisbajud e Renajud entre janeiro de 2024 e outubro de 2026.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Redija petição pelo exequente requerendo reiteração do Sisbajud teimosinha por 30 dias, com base no art. 854 do CPC e na certidão de fl. 210 dos autos anexos.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Compare as alegações da contestação de fls. 80-95 com os documentos juntados na réplica de fls. 110-130 e aponte divergências sobre a data de entrega das mercadorias.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Extraia do acórdão anexo no agravo de instrumento apenas o dispositivo do julgamento, a composição da turma julgadora e o resultado da votação.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Analise a íntegra do PDF do processo exportado do eproc e gere uma tabela com quatro colunas contendo evento, data da movimentação, resumo objetivo do ato e número da página para todas as intimações eletrônicas expedidas em nome dos advogados da executada.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Com base na sentença de fls. 312-325 e nos embargos de declaração opostos pela ré às fls. 330-336 nos autos anexos, elabore uma lista objetiva verificando cada ponto de omissão alegado e indicando se o tema foi expressamente enfrentado na fundamentação da sentença.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "melhora o sistema de combate corpo a corpo pra ficar mais responsivo", "label": 1, "lang": "por", "type": "code"}
+{"text": "Adiciona um sistema de iluminação dinâmica nas fases de caverna do jogo.", "label": 1, "lang": "por", "type": "code"}
+{"text": "cria uma ia mais esperta pros chefes de fase", "label": 1, "lang": "por", "type": "code"}
+{"text": "Refatora a arquitetura de áudio para suportar música adaptativa durante a exploração.", "label": 1, "lang": "por", "type": "code"}
+{"text": "preciso remodelar o gerenciamento de entidades com ecs porque quando entra muito projétil e partícula na tela o fps despenca demais", "label": 1, "lang": "por", "type": "code"}
+{"text": "Quero criar um sistema de diálogos e cutscenes com retratos animados para dar mais vida aos NPCs da vila principal, integrando com o HUD atual.", "label": 1, "lang": "por", "type": "code"}
+{"text": "monta um pipeline de empacotamento de assets pra build de lançamento ficar menor e carregar mais rápido nas telas de transição", "label": 1, "lang": "por", "type": "code"}
+{"text": "Precisamos balancear a progressão de armas, custo de upgrades e curva de dificuldade dos inimigos do segundo ato para a campanha não ficar tediosa.", "label": 1, "lang": "por", "type": "code"}
+{"text": "no último playtest geral reclamou que a movimentação do personagem tá escorregadia e a câmera incomoda nas plataformas verticais, às vezes o pulo não pega direito e o jogador cai sem entender se errou o timing ou se a hitbox do tilemap falhou, queria dar uma geral nesse game feel todo", "label": 1, "lang": "por", "type": "code"}
+{"text": "Durante a demonstração da build alfa, vários jogadores comentaram que os menus de inventário e craft ficam confusos no controle, além do HUD parecer poluído quando há muitos efeitos de status ativos. Precisamos redesenhar essa navegação de interface e feedback visual para o jogo parecer mais polido.", "label": 1, "lang": "por", "type": "code"}
+{"text": "fixa o timestep da física em 60 hz com teto de 50 ms", "label": 0, "lang": "por", "type": "code"}
+{"text": "Aplica zona morta radial de 0,15 no analógico esquerdo antes da normalização.", "label": 0, "lang": "por", "type": "code"}
+{"text": "trava o volume do canal de efeitos sonoros entre 0 e 1", "label": 0, "lang": "por", "type": "code"}
+{"text": "Adiciona jump buffer de 120 ms antes do personagem tocar o chão.", "label": 0, "lang": "por", "type": "code"}
+{"text": "corrige o shader de flash de dano do sprite pra pintar os pixels opacos de branco puro por 80 ms mantendo o canal alpha original", "label": 0, "lang": "por", "type": "code"}
+{"text": "Limita a posição da câmera 2D aos limites retangulares do tilemap ativo, subtraindo metade da largura e da altura do viewport em cada eixo.", "label": 0, "lang": "por", "type": "code"}
+{"text": "na máquina de estados do inimigo patrulheiro, muda de patrulha pra perseguição quando o jogador entrar num raio de 180 pixels com linha de visão livre", "label": 0, "lang": "por", "type": "code"}
+{"text": "Altera a detecção de colisão das moedas coletáveis para usar máscara de camada exclusiva do jogador, ignorando projéteis e paredes estáticas na resolução AABB.", "label": 0, "lang": "por", "type": "code"}
+{"text": "ajusta a animação de corrida pra trocar de frame a cada 100 ms em loop enquanto a velocidade horizontal absoluta passar de 10 pixels por segundo, resetando pro frame 0 ao voltar pro estado ocioso e espelhando o sprite no eixo x quando a velocidade for negativa", "label": 0, "lang": "por", "type": "code"}
+{"text": "No menu de pausa, trava o passo de atualização da simulação e do contador de tempo da fase enquanto o overlay estiver ativo, mantendo o processamento de input da interface e exibindo o contador de FPS no canto superior direito atualizado a cada 500 ms com média móvel.", "label": 0, "lang": "por", "type": "code"}
+{"text": "preciso melhorar a segurança e o controle de acesso da nossa intranet", "label": 1, "lang": "por", "type": "code"}
+{"text": "Monta uma rotina confiável de backups para o portal administrativo.", "label": 1, "lang": "por", "type": "code"}
+{"text": "quero colocar monitoramento e logs melhores no sistema web", "label": 1, "lang": "por", "type": "code"}
+{"text": "Precisamos modernizar o fluxo de deploy e containers da aplicação.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Nosso painel administrativo está bem lento quando vários operadores entram juntos, preciso de ajuda para colocar cache e otimizar a performance geral do sistema.", "label": 1, "lang": "por", "type": "code"}
+{"text": "a gente quer integrar os eventos do portal com o sistema financeiro usando filas e webhooks pra parar de perder atualização quando o serviço oscila", "label": 1, "lang": "por", "type": "code"}
+{"text": "Precisamos criar um módulo novo de auditoria na intranet para acompanhar tudo o que os gestores alteram, com um nível de permissão mais organizado por área.", "label": 1, "lang": "por", "type": "code"}
+{"text": "quero migrar nossos serviços web antigos pra trás de um proxy reverso com SSL automático e um esquema mais seguro de rollback se der problema", "label": 1, "lang": "por", "type": "code"}
+{"text": "Todo mês no fechamento o painel trava, o time de suporte reclama de timeout e a diretoria teme downtime no horário comercial. Quero reestruturar nossa operação com filas, rotinas agendadas e monitoramento de verdade para não descobrirmos quedas só quando o cliente liga.", "label": 1, "lang": "por", "type": "code"}
+{"text": "hoje na nossa intranet todo mundo tem quase o mesmo acesso porque o sistema foi crescendo sem governança e ninguém sabe quem alterou cadastro ou disparou integração manual quero organizar o controle de acesso por perfil e preparar uma migração limpa sem parar a operação das filiais", "label": 1, "lang": "por", "type": "code"}
+{"text": "configura retenção de 14 dias nos backups diários do banco de produção", "label": 0, "lang": "por", "type": "code"}
+{"text": "Retorne HTTP 429 após 60 requisições por minuto no endpoint de login.", "label": 0, "lang": "por", "type": "code"}
+{"text": "habilita compressão brotli no proxy reverso para respostas JSON acima de 1 KB", "label": 0, "lang": "por", "type": "code"}
+{"text": "Aumente o timeout do proxy de relatórios de 30 para 90 segundos.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Adicione um endpoint de healthcheck na rota de status retornando HTTP 200 quando banco e cache responderem em até 500 ms, ou 503 caso contrário.", "label": 0, "lang": "por", "type": "code"}
+{"text": "ajusta o cron de limpeza de sessões expiradas para rodar todo dia às 03:30 no fuso de Brasília e registrar em log a quantidade de registros removidos", "label": 0, "lang": "por", "type": "code"}
+{"text": "Na tabela de permissões RBAC, bloqueie o acesso do perfil operador à rota de exclusão de usuários retornando status 403 com mensagem padronizada em JSON.", "label": 0, "lang": "por", "type": "code"}
+{"text": "define TTL de 300 segundos no cache de listagem de produtos e invalida a chave automaticamente sempre que um item for criado atualizado ou removido no painel", "label": 0, "lang": "por", "type": "code"}
+{"text": "Configure a fila de webhooks de faturamento para executar no máximo 5 tentativas com backoff exponencial de 10, 30, 90, 270 e 810 segundos quando o destino retornar status 5xx ou timeout acima de 5 segundos, movendo a mensagem para a dead-letter queue após a última falha.", "label": 0, "lang": "por", "type": "code"}
+{"text": "adiciona no log estruturado de requisições HTTP do container da API os campos request_id user_id status_code e duration_ms em JSON mascarando os cabeçalhos Authorization e Cookie e aplica redirecionamento 301 de HTTP para HTTPS no proxy reverso preservando o caminho original e a query string", "label": 0, "lang": "por", "type": "code"}
+{"text": "analisa esses extratos bancários e vê se tem movimentação estranha", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Revise os PDFs do IRPF anexos e aponte possíveis inconsistências patrimoniais.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "cruza as notas fiscais da pasta com a planilha financeira do cliente", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Faça uma triagem geral nas certidões negativas e fichas cadastrais enviadas.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "subi o relatório do ccs e os arquivos do infojud nessa pasta, dá uma olhada pra ver quais vínculos merecem atenção na investigação", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Organize os balanços patrimoniais e as DREs dos últimos exercícios anexados, destacando sinais de deterioração financeira ou distorções contábeis relevantes para a diligência.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "limpa esses pdfs escaneados de danfe que vieram com ocr ruim e monta um consolidado dos fornecedores suspeitos pro time de compliance revisar", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Compare a declaração de IRPJ com os extratos corporativos da pasta e me diga se há indícios de omissão de receita ou despesas incompatíveis.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "joguei na pasta o dossiê completo do grupo com extratos de quatro bancos, planilhas antigas de tesouraria, fichas da junta comercial e uns pdfs escaneados bem tortos porque temos suspeita forte de confusão patrimonial entre os sócios e preciso apresentar um panorama consolidado na reunião de amanhã cedo", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Recebemos um lote desorganizado do cliente contendo relatórios do Bacen, certidões fiscais federais e estaduais, notas fiscais de serviços e extratos de cartões corporativos de vários anos. O caso é urgente para a auditoria forense, então preciso que você cruze todo esse acervo e mapeie os principais riscos e red flags.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "lista em csv os cpfs e cnpjs com vínculo ativo no ccs anexo", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Extraia receita bruta e lucro líquido dos três balanços anexos em tabela Markdown.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "soma as notas fiscais da pasta por cnpj emitente e devolve em csv", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Retorne em JSON a validade e situação de cada certidão negativa da pasta.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "extrai dos extratos bancários anexos todas as transferências via pix acima de dez mil reais em 2025 com data, valor e favorecido em csv", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Monte uma cronologia em tabela Markdown com data de abertura, encerramento, banco e agência de todas as contas listadas no relatório Bacen anexo.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "padroniza as datas para aaaa-mm-dd e remove linhas duplicadas por id de transação na planilha de movimentação da pasta, devolvendo o resultado em csv", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Extraia da ficha cadastral da Junta Comercial anexa o NIRE, CNPJ, capital social, endereço da sede e lista de administradores atuais em formato JSON.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "cruza os danfes escaneados da pasta com o extrato bancário de janeiro a junho de 2025 usando cnpj do fornecedor e valor exato com tolerância de até dois dias úteis na data de pagamento, retornando um csv com chave da nota, data de emissão, data do débito e status conciliado ou pendente", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Consolide os bens e direitos declarados nos PDFs de IRPF de 2022 a 2024 do dossiê em um único JSON agrupado por código do bem, listando descrição, saldo anual em reais e variação absoluta entre exercícios, marcando como ilegível qualquer campo com falha de OCR.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "support is drowning in tickets again because users keep pasting spaces into the coupon box. write a Python function named clean_coupon that strips leading and trailing whitespace, removes internal hyphens, and returns the uppercase string.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "The VP of Engineering is breathing down my neck before the 3 PM release freeze. Write a PostgreSQL query that selects customer_id and total_spent from the orders table for rows where status equals completed and created_at is in the last 30 days, ordered by total_spent descending, limited to 50.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "qa just reopened this bug for the fourth time today. write a javascript regex that matches exactly five digits with no spaces.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Our client demo blew up five minutes ago because the dashboard crashed on empty arrays. Give me a TypeScript function called averageScore that accepts an array of numbers and returns 0 when empty, or the arithmetic mean rounded to two decimal places.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "devops is furious that our container image keeps bloating before monday's audit. write a bash one-liner using find to delete all files with the log extension older than 14 days inside the current directory.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "o playtest de ontem foi um caos por causa do timer quebrado. escreve uma função em javascript chamada formatarTempo que recebe segundos inteiros e devolve uma string no formato MM:SS.", "label": 0, "lang": "por", "type": "code"}
+{"text": "O gerente de produto está surtando porque o relatório financeiro saiu duplicado de novo antes da reunião das 16h. Escreva uma consulta SQL que retorne os valores distintos de cpf da tabela clientes cujo campo ativo seja verdadeiro, ordenados alfabeticamente de A a Z.", "label": 0, "lang": "por", "type": "code"}
+{"text": "o deploy fecha em dez minutos. cria uma regex em python que valide exatamente oito dígitos.", "label": 0, "lang": "por", "type": "code"}
+{"text": "A equipe de dados reclamou pela terceira vez nesta semana que as datas chegam quebradas na integração. Crie uma função em TypeScript chamada converterDataBR que receba uma string YYYY-MM-DD e retorne no formato DD/MM/AAAA, lançando um Error caso o formato seja inválido.", "label": 0, "lang": "por", "type": "code"}
+{"text": "o sócio tá cobrando pro comitê de amanhã e o fornecedor se recusa a assinar sem isso. redige uma cláusula de confidencialidade padrão para contrato de prestação de serviços com vigência de cinco anos após o término e multa de 50 mil reais por descumprimento.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "O locatário atrasou o aluguel pelo terceiro mês seguido e o proprietário quer agir ainda hoje. Elabore um modelo de notificação extrajudicial formal concedendo prazo improrrogável de cinco dias úteis para quitação dos valores em aberto, sob pena de rescisão contratual e ajuizamento de ação de despejo.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "a auditoria da LGPD bateu na porta hoje cedo e tá todo mundo correndo. escreve um parágrafo objetivo de consentimento para coleta de nome e e-mail em formulário de newsletter.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "O cliente ameaçou cancelar o projeto inteiro por medo de atraso na entrega do software. Redija uma cláusula contratual de multa moratória estabelecendo penalidade diária de 0,5% sobre o valor total do contrato, limitada ao teto máximo de 10%, em caso de atraso injustificado da contratada.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "o juiz deu 24 horas e tá um caos aqui. escreve um modelo de petição simples de um parágrafo requerendo a juntada de procuração nos autos.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Implement OAuth2 PKCE with Redis sessions and 401 redirects.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Build a FastAPI webhook handler with Stripe signature verification, 400/500 responses, and PostgreSQL persistence.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Create a Python ETL pipeline using Polars to export aggregated metrics to Parquet and CSV under 500MB per partition.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Refactor the Next.js API layer to GraphQL with Apollo Server, cursor pagination limited to 50 items, HTTP 422 validation errors, and DataLoader batching for nested queries.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Configure a Kafka consumer group in Go with Protobuf and Prometheus p99 latency under 150ms to process billing events reliably.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Implemente uma camada de cache distribuído com Memcached, TTL de 300s e estratégia de invalidação com fallback HTTP 503 para a API.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Configure filas Celery com RabbitMQ, 3 tentativas e logs em JSON para organizar os processamentos assíncronos do backend.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Crie uma API REST em Node.js com Prisma e PostgreSQL retornando paginação de 25 registros e códigos HTTP 201/409.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Desenvolva um microserviço em Rust com Axum e Tokio para ingestão de eventos CSV em lotes de 1000 linhas com persistência em ClickHouse e métricas OpenTelemetry.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Reescreva o motor de busca usando Elasticsearch 8 com indexação incremental a cada 60 segundos, filtros facetados em JSON, limite de 100 resultados por página e tempo de resposta abaixo de 200ms.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Redija um RFC técnico em Markdown com métricas SLA 99,9%.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Estruture um runbook de recuperação de desastres com RPO de 15 minutos e saída CSV.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Elabore uma matriz RACI em tabela Markdown cobrindo 6 etapas de deploy contínuo, rollback automático e alertas no PagerDuty.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Gere um relatório de auditoria FinOps em JSON e tabela Markdown detalhando 12 serviços AWS, redução de custo de 20% e recomendações de rightsizing.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Produza uma especificação funcional em Markdown para migração de ERP SAP para arquitetura orientada a eventos com 4 domínios principais, volumetria de 50 mil transações diárias e critérios de aceite numerados.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Avalie o risco jurídico dos ônus reais da matrícula sob a Lei 6.015/73 para a compra do imóvel e entregue recomendações em JSON.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Revise o contrato SaaS sob a LGPD (art. 7º) em tabela Markdown.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Avalie os passivos trabalhistas da planilha sob a Súmula 331 do TST em CSV e defina a estratégia de provisionamento e defesa.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Elabore parecer em tabela Markdown sobre exclusão de sócio por justa causa com base no art. 1.085 do Código Civil, listando 5 riscos e medidas mitigadoras.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Estruture uma contestação cível baseada nos arts. 336 e 337 do CPC com pedidos preliminares, 3 teses de mérito, cálculo de prescrição trienal do art. 206 do Código Civil e síntese em JSON.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "The dark mode toggle resets back to light theme whenever the user refreshes the dashboard.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Keyboard navigation skips the date picker input when tabbing quickly through the checkout modal.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Webhook retries fire twice concurrently whenever the payment gateway responds slower than three seconds.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Does our connection pool automatically release idle sockets during a database failover?", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Can this composite index still be used if queries filter only on the second column?", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Are expired refresh tokens purged immediately or left until the nightly cleanup job runs?", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Keep the existing response shape and just sort the returned records by creation timestamp.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Apply that same timeout configuration to the search client and skip the fallback cache.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "O filtro de busca por CNPJ ignora o último dígito quando o usuário cola o número com pontuação.", "label": 0, "lang": "por", "type": "code"}
+{"text": "A fila de envio de emails trava em processamento infinito quando o anexo passa de dez megabytes.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Esse bloqueio otimista evita atualização concorrente se dois operadores salvarem o mesmo pedido juntos?", "label": 0, "lang": "por", "type": "code"}
+{"text": "Mantém a validação de esquema atual e só reduz o limite de tentativas para três.", "label": 0, "lang": "por", "type": "code"}
+{"text": "A conversão da planilha cortou os zeros à esquerda de todos os códigos postais no relatório.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "O balancete anexado já contempla a provisão de férias proporcional do último trimestre?", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Repete o mesmo resumo executivo para os outros três relatórios trimestrais da pasta.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Mantém a ordem original das seções e remove apenas a tabela de anexos no final.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "A numeração das cláusulas pulou da sexta direto para a oitava após a última revisão do contrato.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Existe algum ônus averbado que impeça a alienação fiduciária desse imóvel rural?", "label": 0, "lang": "por", "type": "legal"}
+{"text": "A procuração apresentada confere poderes expressos para transigir e dar quitação em acordo judicial?", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Atualiza apenas a qualificação da outorgada e mantém inalteradas todas as demais cláusulas da escritura.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Projete um pipeline OCR resistente a carimbos em matrículas.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Modele um parser determinístico para encadear averbações em escrituras.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Architect a resilient PJe scraper with distributed captcha handling.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Desenvolva a arquitetura de um serviço assíncrono em Python que baixe autos integrais do eproc, divida anexos por tipo processual, aplique OCR seletivo nas páginas escaneadas e reconcilie metadados inconsistentes.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Implemente um motor de regras que processe relatórios do Bacen CCS em lote, resolva homônimos entre vínculos bancários, detecte lacunas temporais de encerramento e construa um grafo auditável de titularidade.", "label": 1, "lang": "por", "type": "code"}
+{"text": "Design a fault-tolerant ingestion pipeline that parses scanned Brazilian contratos sociais, reconciles sequential equity transfers across corporate amendments, flags missing Junta Comercial filings automatically, and outputs a versioned ownership ledger.", "label": 1, "lang": "eng", "type": "code"}
+{"text": "Escreva uma expressão regular para extrair chaves de DANFEs.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Crie um script em Python para mesclar os PDFs do Projudi de um diretório em ordem alfabética num único arquivo.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Write a Python script converting DANFE XMLs into CSV.", "label": 0, "lang": "eng", "type": "code"}
+{"text": "Escreva um script em Python que leia os arquivos PDF baixados do PJe em um diretório e renomeie cada arquivo usando o número CNJ encontrado no cabeçalho.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Crie uma função em JavaScript que receba o texto extraído por OCR de uma escritura pública, remova quebras de linha duplicadas, colapse espaços consecutivos e retorne a string limpa.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Crie uma CLI em Python que receba a URL de consulta pública de um processo como argumento, baixe o HTML bruto via GET e salve o arquivo localmente com o número do processo no nome.", "label": 0, "lang": "por", "type": "code"}
+{"text": "Reconcilie frações ideais entre cinco averbações desta matrícula.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Compare quadros societários divergentes entre três alterações contratuais.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Organize o histórico de transferência de quotas das quatro alterações contratuais anexas e veja se a evolução societária faz sentido frente ao capital atual.", "label": 1, "lang": "por", "type": "doc"}
+{"text": "Extraia nome, CPF e endereço presentes nesta procuração.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Tabule datas e valores das DANFEs em anexo.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Leia os dados cadastrais da primeira página desta escritura pública, padronize todas as datas para o formato ano-mês-dia, remova abreviações de logradouro e organize os campos extraídos em uma tabela.", "label": 0, "lang": "por", "type": "doc"}
+{"text": "Avalie riscos sucessórios na doação com usufruto vitalício.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Analise a viabilidade da tese de prescrição intercorrente na execução fiscal apresentada, considerando os marcos interruptivos recentes do STJ, e defina a estratégia processual entre exceção de pré-executividade ou embargos.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Estruture uma cláusula de indenização e limitação de responsabilidade para contrato de aquisição societária com passivos ambientais contingentes, equilibrando mecanismos de retenção de preço, gatilhos de notificação e teto indenizatório.", "label": 1, "lang": "por", "type": "legal"}
+{"text": "Redija uma notificação extrajudicial pelo locador cobrando os aluguéis de agosto e setembro de 2026 com prazo de 5 dias úteis para quitação, sob pena de despejo.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Elabore uma cláusula padrão de confidencialidade para contrato de prestação de serviços de consultoria, definindo prazo de sigilo de dois anos, exceções por ordem judicial e multa simples por descumprimento.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "Redija uma petição de juntada de procuração e substabelecimento em processo cível já distribuído, requerendo exclusivamente o cadastramento do novo advogado para recebimento das futuras intimações no diário oficial.", "label": 0, "lang": "por", "type": "legal"}
+{"text": "seta timeout de 15s no request de checkout q ta sem limite com 3 retries e backoff", "label": 0, "lang": "por", "type": "code"}
+{"text": "da uma olhada nesse worker de fila q ta dando memory leak direto em prod", "label": 1, "lang": "por", "type": "code"}
+{"text": "bota rate limit de 100 req por min por ip no auth retornndo 429", "label": 0, "lang": "por", "type": "code"}
+{"text": "melhora a perfomance da tela de dashboard q ta travando mto no scroll", "label": 1, "lang": "por", "type": "code"}
+{"text": "filtra usuarios inativos na query de billing e ordena por data desc com limit 50", "label": 0, "lang": "por", "type": "code"}
+{"text": "ajeita o auth q ta dando erro aleatorio", "label": 1, "lang": "por", "type": "code"}
+{"text": "bota cache de 5 min no catalogo com redis tb", "label": 0, "lang": "por", "type": "code"}
+{"text": "refatora esse service de notificacao pra ficar mais limpo e facil de manter", "label": 1, "lang": "por", "type": "code"}
+{"text": "add localhost 3000 to cors allow origin in api config", "label": 0, "lang": "eng", "type": "code"}
+{"text": "fix flaky integration tests in payment module theyre failing agian", "label": 1, "lang": "eng", "type": "code"}
+{"text": "chagne jwt expiry to 15m and send refresh token in httponly cookie", "label": 0, "lang": "eng", "type": "code"}
+{"text": "clean up the logging setup its way too noisy in staging right now", "label": 1, "lang": "eng", "type": "code"}
+{"text": "lista todos os cnpjs e valores totais das nfs desse pdf em csv sem cabecalho", "label": 0, "lang": "por", "type": "doc"}
+{"text": "da uma revisada nesse relatorio do trimestre pra ver se ta tudo certinho", "label": 1, "lang": "por", "type": "doc"}
+{"text": "extrai vencimento cedente e valor do pdf em tabela", "label": 0, "lang": "por", "type": "doc"}
+{"text": "resume esse pdf de locacao com oq importa tb", "label": 1, "lang": "por", "type": "doc"}
+{"text": "muda o foro da clausula 12 pra curitiba sem arbitragem", "label": 0, "lang": "por", "type": "legal"}
+{"text": "ve se tem clausula abusiva nesse contrato de prestacao", "label": 1, "lang": "por", "type": "legal"}
+{"text": "bota clausula de confidencialidade de 5 anos apos o fim com multa de 50 mil pra quem vazar", "label": 0, "lang": "por", "type": "legal"}
+{"text": "faz uma minuta de notificacao extrajudicial pra cobrar esse atraso do fornecedor", "label": 1, "lang": "por", "type": "legal"}

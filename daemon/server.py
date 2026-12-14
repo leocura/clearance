@@ -23,7 +23,11 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from clearance_common import apply_pooling, default_socket_path  # noqa: E402
+from clearance_common import (  # noqa: E402
+    TfidfLinearHead,
+    apply_pooling,
+    default_socket_path,
+)
 
 MAX_LINE_BYTES = 65536
 MAX_TEXT_CHARS = 8192
@@ -38,12 +42,14 @@ def sigmoid(x: float) -> float:
 
 
 class ClearanceModel:
-    """Loaded INT8 ONNX encoder + tokenizer + logistic regression head."""
+    """Loaded multi-axis bundle: TF-IDF lang/type heads + INT8 ONNX vague detector."""
 
     def __init__(self, model_dir: Path) -> None:
         onnx_path = model_dir / "model_quantized.onnx"
         tokenizer_path = model_dir / "tokenizer.json"
         head_path = model_dir / "head.json"
+        lang_head_path = model_dir / "lang_head.json"
+        type_head_path = model_dir / "type_head.json"
 
         for path in (onnx_path, tokenizer_path, head_path):
             if not path.is_file():
@@ -53,9 +59,22 @@ class ClearanceModel:
         self.coef = np.asarray(head["coef"], dtype=np.float64)
         self.intercept = float(head["intercept"])
         self.threshold = float(head["threshold"])
+        raw_tbt = head.get("thresholds_by_type") or {}
+        self.thresholds_by_type: dict[str, float] = (
+            {str(k): float(v) for k, v in raw_tbt.items()}
+            if isinstance(raw_tbt, dict)
+            else {}
+        )
         self.prefix = str(head.get("prefix", ""))
         self.pooling = str(head["pooling"])
         max_length = int(head.get("max_length", 512))
+
+        self.lang_head: TfidfLinearHead | None = (
+            TfidfLinearHead.from_file(lang_head_path) if lang_head_path.is_file() else None
+        )
+        self.type_head: TfidfLinearHead | None = (
+            TfidfLinearHead.from_file(type_head_path) if type_head_path.is_file() else None
+        )
 
         self.tokenizer = Tokenizer.from_file(str(tokenizer_path))
         self.tokenizer.enable_truncation(max_length=max_length)
@@ -72,10 +91,21 @@ class ClearanceModel:
         # Warm up ONNX Runtime buffers before serving requests.
         self.predict("warmup")
 
-    def predict(self, text: str) -> tuple[float, bool, float]:
-        """Score a prompt and return (prob, trigger, latency_ms)."""
+    def predict(self, text: str) -> dict[str, Any]:
+        """Score a prompt across lang, type, and vague axes."""
         t0 = time.perf_counter()
         bounded_text = text[:MAX_TEXT_CHARS]
+
+        pred_lang: str | None = None
+        lang_prob: float | None = None
+        if self.lang_head is not None:
+            pred_lang, lang_prob = self.lang_head.predict(bounded_text)
+
+        pred_type: str | None = None
+        type_prob: float | None = None
+        if self.type_head is not None:
+            pred_type, type_prob = self.type_head.predict(bounded_text)
+
         enc = self.tokenizer.encode(f"{self.prefix}{bounded_text}")
         input_ids = np.asarray([enc.ids], dtype=np.int64)
         attention_mask = np.asarray([enc.attention_mask], dtype=np.int64)
@@ -88,9 +118,23 @@ class ClearanceModel:
         )
         logit = float(np.dot(self.coef, emb) + self.intercept)
         prob = sigmoid(logit)
-        trigger = prob >= self.threshold
+        active_threshold = (
+            self.thresholds_by_type.get(pred_type, self.threshold)
+            if pred_type is not None
+            else self.threshold
+        )
+        trigger = prob >= active_threshold
         latency_ms = (time.perf_counter() - t0) * 1000.0
-        return prob, trigger, latency_ms
+        return {
+            "prob": prob,
+            "trigger": trigger,
+            "threshold": active_threshold,
+            "lang": pred_lang,
+            "lang_prob": lang_prob,
+            "type": pred_type,
+            "type_prob": type_prob,
+            "latency_ms": latency_ms,
+        }
 
 
 def default_model_dir() -> Path:
@@ -122,12 +166,22 @@ def handle_connection(conn: socket.socket, model: ClearanceModel) -> None:
                         payload.get("text"), str
                     ):
                         raise ValueError("Request must be a JSON object with string 'text'")
-                    prob, trigger, latency_ms = model.predict(payload["text"])
+                    result = model.predict(payload["text"])
+                    lang_prob = result.get("lang_prob")
+                    type_prob = result.get("type_prob")
                     response = {
-                        "prob": round(prob, 6),
-                        "trigger": trigger,
-                        "threshold": round(model.threshold, 4),
-                        "latency_ms": round(latency_ms, 3),
+                        "prob": round(float(result["prob"]), 6),
+                        "trigger": bool(result["trigger"]),
+                        "threshold": round(float(result["threshold"]), 4),
+                        "lang": result.get("lang"),
+                        "lang_prob": (
+                            round(float(lang_prob), 6) if lang_prob is not None else None
+                        ),
+                        "type": result.get("type"),
+                        "type_prob": (
+                            round(float(type_prob), 6) if type_prob is not None else None
+                        ),
+                        "latency_ms": round(float(result["latency_ms"]), 3),
                     }
                 except Exception as exc:
                     response = {"error": str(exc)}
