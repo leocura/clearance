@@ -14,6 +14,20 @@ import time
 from pathlib import Path
 from typing import Any
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+try:
+    from hook.plan_state import find_active_plan
+except ImportError:
+    try:
+        from plan_state import find_active_plan  # type: ignore[import-not-found,no-redef]
+    except ImportError:
+        find_active_plan = None  # type: ignore[assignment]
+
+_FALSY_ENV = frozenset({"0", "false", "no", "off"})
+
 STAGE1_OPT_OUT_RE = re.compile(
     r"\b("
     r"just\s+(?:build|do|implement|ship|write|fix|run)\b|"
@@ -22,7 +36,13 @@ STAGE1_OPT_OUT_RE = re.compile(
     r"don'?t\s+ask|"
     r"do\s+not\s+ask|"
     r"without\s+asking|"
-    r"no\s+clarification"
+    r"no\s+clarification|"
+    r"s[oó]\s+faz|"
+    r"sem\s+perguntas?|"
+    r"vai\s+direto|"
+    r"pula\s+(?:o\s+)?grill|"
+    r"pode\s+fazer\s+direto|"
+    r"n[aã]o\s+pergunt[ae]"
     r")\b",
     re.IGNORECASE,
 )
@@ -34,13 +54,23 @@ STAGE1_TRACE_RE = re.compile(
     re.MULTILINE,
 )
 
+_CODE_PATH_EXTS = (
+    r"py|ts|tsx|js|jsx|md|json|jsonl|ya?ml|toml|sh|bash|rs|go|java|c|cpp|h|hpp|"
+    r"css|scss|html|sql|env|txt|ini|cfg|conf|lock"
+)
+_DOC_PATH_EXTS = r"pdf|docx?|xlsx?|csv"
+_PATH_END = r"""(?=\.(?:[\s"'`)\]},;:]|$)|[\s"'`)\]},;:]|$)"""
+
 STAGE1_PATH_RE = re.compile(
-    r"""(?:^|[\s"'`(\[{,;:])(?:"""
+    rf"""(?:^|[\s"'`(\[{{,;:])(?!"""
+    rf"""[A-Za-z0-9_./~-]*\.(?:{_DOC_PATH_EXTS}){_PATH_END}"""
+    rf""")(?:"""
     r"(?:~?/|(?:\.\.?/))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*|"
     r"(?:[A-Za-z0-9_.-]+/){2,}[A-Za-z0-9_.-]+|"
     r"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,10}|"
-    r"[A-Za-z0-9_.-]+\.(?:py|ts|tsx|js|jsx|md|json|jsonl|ya?ml|toml|sh|bash|rs|go|java|c|cpp|h|hpp|css|scss|html|sql|env|txt|ini|cfg|conf|lock)"
-    r""")(?=[\s"'`)\]},.;:]|$)"""
+    rf"[A-Za-z0-9_.-]+\.(?:{_CODE_PATH_EXTS})"
+    rf"""){_PATH_END}""",
+    re.IGNORECASE,
 )
 
 STAGE1_QUESTION_RE = re.compile(
@@ -49,16 +79,160 @@ STAGE1_QUESTION_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PLAN_CONTINUATION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"^(?:ok(?:ay)?|sure|yes|sim|beleza|certo|perfeito|agora|please|por\s+favor|"
+        r"let'?s|vamos|bora)?[\s,!.:-]*"
+        r"(?:continue|proceed|resume|keep\s+going|carry\s+on|go\s+ahead|"
+        r"continua(?:r)?|prossegu(?:ir|e)|prossiga|retoma(?:r|e)|segu(?:ir|e)|"
+        r"pode\s+(?:continuar|prosseguir|seguir))[\s!?.]*$",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:phase|fase|etapa)\s+\d+\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:next|current|upcoming|following)\s+(?:phase|stage|step|task)\b|"
+        r"\b(?:pr[oó]xim[ao]\s+(?:fase|etapa|passo|tarefa)|(?:fase|etapa)\s+atual)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:continue|proceed(?:\s+with)?|resume|follow|execute|run|implement|"
+        r"start|begin|finish|complete|do|work\s+on|read|check)\s+"
+        r"(?:with\s+)?(?:the\s+|this\s+|our\s+)?"
+        r"(?:(?:staged\s+)?plan\b|step\s+\d+\b)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:continua(?:r)?|continue|prossegu(?:ir|e)|prossiga|retoma(?:r|e)|"
+        r"segu(?:ir|e)|executa(?:r|e)|implementa(?:r|e)|inicia(?:r|e)|"
+        r"come[çc]a(?:r|e)|termina(?:r|e)|finaliza(?:r|e)|l[eê]|leia|ler)\s+"
+        r"(?:com\s+)?(?:[ao]\s+|ess[ea]\s+|est[ea]\s+|noss[ao]\s+)?"
+        r"(?:plano\b|passo\s+\d+\b)|"
+        r"\bfaz(?:er)?\s+(?:o\s+)?passo\s+\d+\b",
+        re.IGNORECASE,
+    ),
+)
+
 MAX_DECISIONS_BYTES = 5 * 1024 * 1024
 SEEN_TTL_SECONDS = 30 * 24 * 3600
 
-GRILL_SYSTEM_MESSAGE = (
-    "The user's request appears underspecified. Before implementing or making changes, "
-    "run a brief /grill-me style clarification interview: ask 2-4 focused, high-leverage "
-    "questions to resolve key ambiguities (scope, architecture/stack, data flow, or "
-    "acceptance criteria). Keep questions concise and numbered. If the user answers or "
-    "tells you to proceed without questions, continue immediately."
-)
+DEFAULT_PROMPT_TYPE = "code"
+
+GRILL_TEMPLATES: dict[str, dict[str, str]] = {
+    "code": {
+        "eng": (
+            "scope, architecture/stack, technical constraints, edge cases, "
+            "and acceptance criteria"
+        ),
+        "por": (
+            "escopo, arquitetura/stack, restrições técnicas, casos de borda "
+            "e critérios de aceite"
+        ),
+    },
+    "doc": {
+        "eng": (
+            "analysis/extraction goal, target fields or discrepancies, output format "
+            "(JSON, CSV, Markdown table), and rule for missing fields or OCR failures"
+        ),
+        "por": (
+            "objetivo da análise/extração, campos ou divergências-alvo, formato de saída "
+            "(JSON, CSV, tabela Markdown) e regra para campos ausentes ou falha de OCR"
+        ),
+    },
+    "legal": {
+        "eng": (
+            "represented party / procedural posture, priority thesis or risk, deliverable format "
+            "(legal filing, memo, comparison matrix), and deadlines/jurisdiction"
+        ),
+        "por": (
+            "parte representada / polo processual, tese ou risco prioritário, formato da entrega "
+            "(peça, parecer, matriz comparativa) e prazos/jurisdição"
+        ),
+    },
+}
+
+LANG_INSTRUCTIONS: dict[str, str] = {
+    "por": "Conduza toda a entrevista em português brasileiro (pt-BR).",
+    "eng": "Conduct the entire interview in English.",
+}
+
+
+def build_grill_message(prompt_type: str | None, lang: str | None) -> str:
+    """Select the /grill-me template for (type, lang) with explicit language guidance."""
+    resolved_type = prompt_type if prompt_type in GRILL_TEMPLATES else DEFAULT_PROMPT_TYPE
+    lang_key = lang if lang in ("eng", "por") else "eng"
+    focus = GRILL_TEMPLATES[resolved_type][lang_key]
+    lang_instruction = LANG_INSTRUCTIONS.get(
+        lang or "",
+        "Conduct the interview in the same language as the user's request.",
+    )
+    if lang == "por":
+        return (
+            f"O pedido do usuário parece subespecificado (domínio: {resolved_type}). "
+            "Antes de prosseguir ou fazer alterações, conduza uma breve entrevista de "
+            "esclarecimento no estilo /grill-me: faça de 2 a 4 perguntas objetivas e de alto "
+            f"impacto para resolver ambiguidades sobre {focus}. "
+            "Mantenha as perguntas concisas e numeradas. "
+            f"{lang_instruction} "
+            "Se o usuário responder ou pedir para prosseguir sem perguntas, continue imediatamente."
+        )
+    return (
+        f"The user's request appears underspecified (domain: {resolved_type}). "
+        "Before implementing or making changes, run a brief /grill-me style clarification "
+        "interview: ask 2-4 focused, high-leverage questions to resolve key ambiguities "
+        f"around {focus}. Keep questions concise and numbered. "
+        f"{lang_instruction} "
+        "If the user answers or tells you to proceed without questions, continue immediately."
+    )
+
+
+def is_module_enabled() -> bool:
+    """Return False when the grill module is disabled via environment toggles."""
+    toggle = os.environ.get("CLEARANCE_GRILL", "").strip().lower()
+    if toggle in _FALSY_ENV:
+        return False
+
+    disabled_raw = os.environ.get("CLEARANCE_DISABLE_MODULES", "")
+    if disabled_raw:
+        disabled = {
+            part.strip().lower().replace("-", "_")
+            for part in disabled_raw.split(",")
+            if part.strip()
+        }
+        if "grill" in disabled:
+            return False
+
+    return True
+
+
+def is_plan_continuation(prompt: str) -> bool:
+    """Return True if the prompt looks like a plan or phase continuation request."""
+    stripped = prompt.strip()
+    if not stripped:
+        return False
+    return any(pattern.search(stripped) for pattern in _PLAN_CONTINUATION_PATTERNS)
+
+
+def _extract_workspace_context(payload: dict[str, Any]) -> tuple[str, list[str] | None]:
+    raw_cwd = payload.get("cwd")
+    cwd = raw_cwd if isinstance(raw_cwd, str) else ""
+
+    raw_workspaces = payload.get("workspacePaths")
+    workspace_paths: list[str] | None = None
+    if isinstance(raw_workspaces, list):
+        workspace_paths = [p for p in raw_workspaces if isinstance(p, str) and p]
+
+    return cwd, workspace_paths
+
+
+def is_active_plan_continuation(prompt: str, payload: dict[str, Any]) -> bool:
+    """Return True when an active plan.md exists and the prompt continues the plan."""
+    if find_active_plan is None:
+        return False
+    if not is_plan_continuation(prompt):
+        return False
+    cwd, workspace_paths = _extract_workspace_context(payload)
+    status = find_active_plan(cwd, workspace_paths)
+    return status is not None and status.is_active
 
 
 def is_stage1_skip(prompt: str) -> bool:
@@ -142,9 +316,7 @@ def mark_conversation_seen(conversation_id: str) -> None:
         pass
 
 
-def query_daemon(
-    prompt: str, timeout_s: float = 0.5
-) -> tuple[float, bool, float | None] | None:
+def query_daemon(prompt: str, timeout_s: float = 0.5) -> dict[str, Any] | None:
     """Query the local clearance daemon with a strict timeout; fail open on any error."""
     sock_path = get_socket_path()
     if not sock_path.exists():
@@ -173,12 +345,41 @@ def query_daemon(
 
     prob = data.get("prob")
     triggered = data.get("trigger")
-    threshold = data.get("threshold")
-    if not isinstance(prob, (int, float)) or not isinstance(triggered, bool):
+    if (
+        isinstance(prob, bool)
+        or not isinstance(prob, (int, float))
+        or not isinstance(triggered, bool)
+    ):
         return None
 
-    thresh_val = float(threshold) if isinstance(threshold, (int, float)) else None
-    return float(prob), triggered, thresh_val
+    threshold = data.get("threshold")
+    thresh_val = (
+        float(threshold)
+        if isinstance(threshold, (int, float)) and not isinstance(threshold, bool)
+        else None
+    )
+    lang = data.get("lang")
+    lang_prob = data.get("lang_prob")
+    prompt_type = data.get("type")
+    type_prob = data.get("type_prob")
+
+    return {
+        "prob": float(prob),
+        "trigger": triggered,
+        "threshold": thresh_val,
+        "lang": lang if isinstance(lang, str) else None,
+        "lang_prob": (
+            float(lang_prob)
+            if isinstance(lang_prob, (int, float)) and not isinstance(lang_prob, bool)
+            else None
+        ),
+        "type": prompt_type if isinstance(prompt_type, str) else None,
+        "type_prob": (
+            float(type_prob)
+            if isinstance(type_prob, (int, float)) and not isinstance(type_prob, bool)
+            else None
+        ),
+    }
 
 
 def log_decision(
@@ -187,8 +388,12 @@ def log_decision(
     triggered: bool,
     conversation_id: str = "",
     threshold: float | None = None,
+    lang: str | None = None,
+    lang_prob: float | None = None,
+    prompt_type: str | None = None,
+    type_prob: float | None = None,
 ) -> None:
-    """Append a scored decision record to decisions.jsonl with simple size rotation."""
+    """Append a scored multi-axis decision record to decisions.jsonl with size rotation."""
     record: dict[str, Any] = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "conversation_id": conversation_id,
@@ -196,6 +401,10 @@ def log_decision(
         "prob": prob,
         "threshold": threshold,
         "triggered": triggered,
+        "lang": lang,
+        "lang_prob": lang_prob,
+        "type": prompt_type,
+        "type_prob": type_prob,
     }
     try:
         path = get_decisions_path()
@@ -209,6 +418,8 @@ def log_decision(
 
 
 def run_hook(raw_input: str) -> dict[str, Any]:
+    if not is_module_enabled():
+        return {}
     if not raw_input.strip():
         return {}
     try:
@@ -235,12 +446,32 @@ def run_hook(raw_input: str) -> dict[str, Any]:
     if is_stage1_skip(prompt):
         return {}
 
+    if is_active_plan_continuation(prompt, payload):
+        return {}
+
     result = query_daemon(prompt, timeout_s=0.5)
     if result is None:
         return {}
 
-    prob, triggered, threshold = result
-    log_decision(prompt, prob, triggered, conversation_id=conversation_id, threshold=threshold)
+    prob = float(result["prob"])
+    triggered = bool(result["trigger"])
+    threshold = result.get("threshold")
+    lang = result.get("lang")
+    lang_prob = result.get("lang_prob")
+    prompt_type = result.get("type")
+    type_prob = result.get("type_prob")
+
+    log_decision(
+        prompt,
+        prob,
+        triggered,
+        conversation_id=conversation_id,
+        threshold=threshold,
+        lang=lang,
+        lang_prob=lang_prob,
+        prompt_type=prompt_type,
+        type_prob=type_prob,
+    )
 
     if not triggered:
         return {}
@@ -251,7 +482,7 @@ def run_hook(raw_input: str) -> dict[str, Any]:
         "injectSteps": [
             {
                 "systemMessage": {
-                    "systemMessage": GRILL_SYSTEM_MESSAGE,
+                    "systemMessage": build_grill_message(prompt_type, lang),
                 }
             }
         ]
